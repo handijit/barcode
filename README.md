@@ -1,0 +1,321 @@
+# @handijitcom/barcode
+
+[![npm version](https://img.shields.io/npm/v/@handijitcom/barcode.svg)](https://www.npmjs.com/package/@handijitcom/barcode)
+[![npm downloads](https://img.shields.io/npm/dm/@handijitcom/barcode.svg)](https://www.npmjs.com/package/@handijitcom/barcode)
+[![license](https://img.shields.io/npm/l/@handijitcom/barcode.svg)](./LICENSE)
+
+Code 128 barcodes for shipping labels, written from scratch in TypeScript. The
+encoder picks code sets A, B and C optimally (the shortest possible symbol), and
+the renderer returns a plain SVG string with crisp, whole-module bars, so the
+same call works in Node, in browsers, in workers and during SSR. Two small
+helpers give you the label page sizes and the print CSS for thermal and A4
+labels; the label layout itself stays in your app.
+
+- **Zero runtime dependencies**, no DOM, no canvas, no side effects on import.
+- **2.27 kB** gzip for the minified browser bundle (`npm run size`).
+- **Optimal encoding:** dynamic programming over code sets A/B/C with SHIFT,
+  so digit runs, control characters and text mix in the fewest symbols.
+- **Print-ready SVG:** `shape-rendering="crispEdges"`, positions computed in
+  whole modules, sizes in `px` or `mm`, a 10-module quiet zone by default.
+- **Accessible:** `role="img"`, `aria-label` and an optional `<title>`.
+- **68 unit tests, 100 % coverage** (statements, branches, functions, lines).
+
+## Table of contents
+
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Quick start](#quick-start)
+- [When to use it](#when-to-use-it)
+- [API reference](#api-reference)
+- [Guides](#guides)
+- [Semantics](#semantics)
+- [Performance](#performance)
+- [Bundle size](#bundle-size)
+- [TypeScript](#typescript)
+- [FAQ](#faq)
+- [Roadmap](#roadmap)
+- [Contributing](#contributing)
+- [Releasing](#releasing)
+- [License](#license)
+
+## Requirements
+
+- Node.js 24 or newer.
+- Any evergreen browser (ES2022). The package never touches `window` or
+  `document`.
+
+## Installation
+
+```sh
+npm install @handijitcom/barcode
+# or
+yarn add @handijitcom/barcode
+# or
+pnpm add @handijitcom/barcode
+```
+
+## Quick start
+
+```ts
+import { code128Svg, labelPrintCss } from "@handijitcom/barcode";
+
+// 0.375 mm modules = 3 dots on a 203 dpi thermal printer.
+const svg = code128Svg("HI345678", {
+  unit: "mm",
+  moduleWidth: 0.375,
+  height: 20,
+  title: "Tracking number",
+});
+
+// Put this in a <style> of the print view.
+const css = labelPrintCss("100x150"); // "@page { size: 100mm 150mm; margin: 0; }"
+```
+
+## When to use it
+
+Use it when you need Code 128 (shipping labels, tracking numbers, order and
+SKU codes, warehouse slips) as SVG or as raw module widths for your own
+renderer (canvas, PDF, ZPL).
+
+Do not use it for QR codes or other 2D symbologies (not in 1.0, see
+[Roadmap](#roadmap)), for GS1-128 / FNC1 application identifiers, or for text
+outside ASCII 0–127: Code 128 cannot encode it and the functions throw.
+
+## API reference
+
+### `encodeCode128(text)`
+
+```ts
+encodeCode128(text: string): number[]
+```
+
+Encodes `text` and returns the module widths of the whole symbol: bar, space,
+bar, … from the start symbol to the stop symbol including its termination bar.
+Quiet zones are not included. The array always has an odd length and starts and
+ends with a bar.
+
+| Parameter | Type     | Description                           |
+| --------- | -------- | ------------------------------------- |
+| `text`    | `string` | ASCII characters 0–127, at least one. |
+
+```ts
+encodeCode128("12");
+// Start C, 12, check 14, stop:
+// [2,1,1,2,3,2, 1,1,2,2,3,2, 1,2,2,2,3,1, 2,3,3,1,1,1,2]
+```
+
+Throws `TypeError` when `text` is not a string or contains a non-ASCII
+character (the message names the character and its index), `RangeError` when
+`text` is empty.
+
+### `code128Svg(text, options?)`
+
+```ts
+code128Svg(text: string, options?: Code128SvgOptions): string
+```
+
+Returns a standalone SVG document as a string. Every length option is in
+`unit`; the `width`, `height` and `viewBox` of the SVG use the same unit, so
+1 user unit = 1 px or 1 mm.
+
+| Option        | Type           | Default            | Description                                                      |
+| ------------- | -------------- | ------------------ | ---------------------------------------------------------------- |
+| `unit`        | `"px" \| "mm"` | `"px"`             | Unit of every length option and of the SVG size.                 |
+| `moduleWidth` | `number`       | `2` px / `0.33` mm | Width of the narrowest bar.                                      |
+| `height`      | `number`       | `80` px / `15` mm  | Bar height, without the text line.                               |
+| `quietZone`   | `number`       | `10`               | Blank margin left and right, in modules (floored to an integer). |
+| `showText`    | `boolean`      | `true`             | Print the text under the bars (monospace, centred).              |
+| `fontSize`    | `number`       | `14` px / `3` mm   | Font size of the text line.                                      |
+| `foreground`  | `string`       | `"#000000"`        | Bar and text colour.                                             |
+| `background`  | `string`       | `"#ffffff"`        | Background colour, quiet zones included.                         |
+| `title`       | `string`       | none               | Accessible name as `<title>` and `aria-label`.                   |
+
+```ts
+code128Svg("1234", { moduleWidth: 3, height: 40, showText: false });
+// <svg xmlns="http://www.w3.org/2000/svg" width="231px" height="40px" viewBox="0 0 231 40" ...
+```
+
+Output structure: one background `<rect>`, one `<path>` holding every bar (one
+`M…z` segment per bar), an optional `<text>`. Without `title`, `aria-label` is
+the encoded text.
+
+Edge cases:
+
+- Invalid settings fall back to the default instead of producing a broken
+  image: a non-positive or non-finite `moduleWidth`, `height` or `fontSize`, a
+  negative or non-finite `quietZone`, an unknown `unit`.
+- Text, title and colours are XML-escaped; characters XML 1.0 cannot carry
+  (NUL and most control characters) are left out of the text line and the
+  label, but they are still encoded in the bars.
+- Errors for invalid `text` are the same as `encodeCode128` and name it.
+
+### `LABEL_SIZES`
+
+```ts
+const LABEL_SIZES: Readonly<Record<LabelSize, LabelDimensions>>;
+// { "100x100": { width: 100, height: 100 },
+//   "100x150": { width: 100, height: 150 },
+//   a4:        { width: 210, height: 297 } }   (millimetres)
+```
+
+Page sizes of common shipping labels: 100×100 mm and 100×150 mm (4×4″ and
+4×6″ thermal) and A4. The object and its entries are frozen.
+
+### `labelPrintCss(size)`
+
+```ts
+labelPrintCss(size: LabelSize): string
+```
+
+Returns the `@page` rule that makes the browser print on that label edge to
+edge:
+
+```ts
+labelPrintCss("100x150"); // "@page { size: 100mm 150mm; margin: 0; }"
+```
+
+Throws `TypeError` for an unknown size (the message lists the valid ones).
+
+## Guides
+
+### Printing a 100×150 thermal label from a web app
+
+```ts
+import { code128Svg, labelPrintCss } from "@handijitcom/barcode";
+
+const printLabel = (trackingNumber: string): void => {
+  const style = document.createElement("style");
+  style.textContent = labelPrintCss("100x150");
+  document.head.append(style);
+
+  // Your layout; the package only supplies the barcode and the page rule.
+  const label = document.querySelector("#label")!;
+  label.innerHTML = code128Svg(trackingNumber, {
+    unit: "mm",
+    moduleWidth: 0.375,
+    height: 25,
+    title: `Tracking number ${trackingNumber}`,
+  });
+
+  window.print();
+};
+```
+
+Pick `moduleWidth` as a whole number of printer dots so every bar lands on
+the dot grid: 0.125 mm per dot at 203 dpi (0.25 / 0.375 / 0.5 mm), 0.0847 mm
+per dot at 300 dpi (0.254 / 0.339 mm).
+
+### Server-side rendering
+
+`code128Svg` returns a string, so it can be inlined into HTML on the server,
+written to a `.svg` file, or turned into a data URL:
+
+```ts
+const src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(code128Svg("HI345678"))}`;
+```
+
+### Your own renderer
+
+`encodeCode128` returns module widths; multiply by the module size and
+alternate bar and space, starting with a bar, to draw on a canvas, in a PDF or
+in a printer language.
+
+## Semantics
+
+| Input                               | Encoding                                                              |
+| ----------------------------------- | --------------------------------------------------------------------- |
+| Digits only, even count (`"1234"`)  | Start C, one symbol per digit pair                                    |
+| Digits only, odd count (`"12345"`)  | Start C for the pairs, CODE B for the last digit                      |
+| Text then ≥ 4 digits at the end     | Set B, CODE C before the digit run (`"HI345678"`)                     |
+| ≥ 6 digits inside text              | CODE C and back (4 digits inside text cost the same in B, so B stays) |
+| One control character inside text   | SHIFT (`"a\tb"`)                                                      |
+| Several control characters          | Start A or CODE A                                                     |
+| Ties                                | Fewest symbols first; then stay in the current set; then C, B, A      |
+| Non-ASCII, empty string, non-string | `TypeError`, `RangeError`, `TypeError`                                |
+
+The check symbol is (start value + Σ symbol value × position) mod 103.
+
+## Performance
+
+`npm run bench` (measures `build/index.mjs`):
+
+Node v26.11.0 · Apple M5 · darwin/arm64
+
+| Scenario                                   | Iterations | Total (ms) |  µs/op |
+| ------------------------------------------ | ---------: | ---------: | -----: |
+| encodeCode128: 8-char tracking number      |    200,000 |       93.0 |  0.465 |
+| encodeCode128: 30-char mixed text          |    100,000 |      161.1 |  1.611 |
+| encodeCode128: 100 digits                  |     50,000 |      218.1 |  4.362 |
+| encodeCode128: control characters + digits |    100,000 |       84.2 |  0.842 |
+| code128Svg: 8-char tracking number (px)    |    100,000 |      660.4 |  6.604 |
+| code128Svg: 30-char mixed text (mm)        |     50,000 |     1138.9 | 22.777 |
+
+Encoding is O(n) in time and memory.
+
+## Bundle size
+
+`npm run size`:
+
+| File                 | Raw      | Gzip    | Brotli  |
+| -------------------- | -------- | ------- | ------- |
+| `build/index.mjs`    | 12.73 kB | 4.70 kB | 4.06 kB |
+| `build/index.cjs`    | 12.83 kB | 4.72 kB | 4.07 kB |
+| `build/index.umd.js` | 4.59 kB  | 2.27 kB | 2.03 kB |
+| `build/index.d.ts`   | 2.12 kB  | 0.91 kB | 0.77 kB |
+
+The minified browser bundle has a 2800 B gzip budget; `npm run verify` fails
+above it.
+
+| Entry      | File                                                             |
+| ---------- | ---------------------------------------------------------------- |
+| ESM        | `build/index.mjs` (`import`)                                     |
+| CommonJS   | `build/index.cjs` (`require`)                                    |
+| `<script>` | `build/index.umd.js`, global `handijitBarcode` (unpkg, jsDelivr) |
+| TypeScript | `build/index.d.mts` / `build/index.d.ts`                         |
+
+## TypeScript
+
+Exported types: `Code128SvgOptions`, `LengthUnit` (`"px" | "mm"`), `LabelSize`
+(`"100x100" | "100x150" | "a4"`) and `LabelDimensions`. Passing an unknown
+unit or label size is a compile error.
+
+## FAQ
+
+**Why does my barcode look blurry on screen?** Use a whole-pixel `moduleWidth`
+(the default is 2 px) and do not scale the SVG by a fractional factor.
+
+**Why do lowercase letters or `é` fail?** Lowercase works (set B). `é` and any
+other character above ASCII 127 cannot be encoded in Code 128; transliterate
+first.
+
+**Does it support GS1-128 (FNC1)?** Not in 1.0.
+
+## Roadmap
+
+- QR code encoder and SVG renderer (not in 1.0).
+- GS1-128 / FNC1 support.
+
+## Contributing
+
+```sh
+npm install
+npm run verify   # lint, format, typecheck, tests (100 % coverage), build, size, package lint
+npm run bench
+```
+
+68 unit tests (Vitest, node and jsdom), 100 % coverage of statements,
+branches, functions and lines. No third-party barcode code: the symbol table
+and the encoder are written here and checked against hand-computed references
+and an independent decoder in the tests.
+
+## Releasing
+
+1. Add a `## [x.y.z] - date` section to `CHANGELOG.md`.
+2. `npm version patch|minor|major`.
+3. Push to `master`. `publish.yml` runs the same gates, smoke-tests the packed
+   tarball, publishes to npm with provenance using the repository's
+   `NPM_ACCESS_TOKEN` secret, tags `vx.y.z` and creates the GitHub Release.
+
+## License
+
+[MIT](./LICENSE)
