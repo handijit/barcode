@@ -299,9 +299,14 @@ first.
 
 ```sh
 npm install
-npm run verify   # lint, format, typecheck, tests (100 % coverage), build, size, package lint
+npm run verify      # lint (ESLint + Prettier), typecheck, tests (100 % coverage), build, size, package lint
+npm run test:smoke  # install the packed tarball in a clean project and load it (after a build)
 npm run bench
 ```
+
+The ESLint, Prettier, TypeScript and Vitest settings come from
+[`@handijitcom/config`](https://github.com/handijit/config)'s library presets;
+CI runs the gate on Node 24 (the engines floor) and 26 (the Active LTS).
 
 68 unit tests (Vitest, node and jsdom), 100 % coverage of statements,
 branches, functions and lines. No third-party barcode code: the symbol table

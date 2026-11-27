@@ -6,6 +6,6 @@
     "types": ["node"],
     "lib": ["ES2022", "DOM"]
   },
-  "include": ["lib", "__tests__", "vitest.config.mts", "vitest.setup.ts"],
+  "include": ["lib", "__tests__", "vitest.config.mts"],
   "exclude": ["node_modules", "build"]
 }
