@@ -7,6 +7,15 @@ and the package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-12
+
+### Added
+
+- `encodeGs1128(elementString)`: GS1-128 module widths with FNC1 after the start symbol and
+  every GS (`"\x1D"`) as the FNC1 separator after a variable-length field, planned by the same
+  shortest-sequence encoder. `encodeCode128`, `code128Svg` and the label helpers give the same
+  output as in 1.0.0.
+
 ## [1.0.0] - 2026-11-27
 
 First release.
@@ -22,5 +31,6 @@ First release.
 - `LABEL_SIZES` (`100x100`, `100x150`, `a4`, in millimetres) and
   `labelPrintCss(size)` for edge-to-edge `@page` print rules.
 
-[Unreleased]: https://github.com/handijit/barcode/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/handijit/barcode/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/handijit/barcode/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/handijit/barcode/releases/tag/v1.0.0

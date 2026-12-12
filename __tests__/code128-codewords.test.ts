@@ -3,6 +3,8 @@ import { describe, expect, test } from "vitest";
 import { toCode128Codewords } from "../lib/helpers/code128-codewords.helper";
 
 const encode = (text: string): number[] => toCode128Codewords(text, "test");
+const encodeGs1 = (text: string): number[] =>
+  toCode128Codewords(text, "test", true);
 
 // Hand-computed references: [description, text, start + data + check + stop].
 const REFERENCES: ReadonlyArray<readonly [string, string, readonly number[]]> =
@@ -73,7 +75,29 @@ const REFERENCES: ReadonlyArray<readonly [string, string, readonly number[]]> =
     ],
     ["DEL is the last set B value", "\x7f", [104, 95, 96, 106]],
     ["NUL is set A value 64", "\0", [103, 64, 64, 106]],
+    [
+      "GS outside GS1 mode is a plain set A control character",
+      "A\x1DB",
+      [103, 33, 93, 34, 12, 106],
+    ],
   ];
+
+// GS1-128 references: [description, element string with GS separators, symbols].
+const GS1_REFERENCES: ReadonlyArray<
+  readonly [string, string, readonly number[]]
+> = [
+  [
+    "a GTIN starts in set C right after FNC1 (GS1 General Specifications example)",
+    "0109501101530008",
+    [105, 102, 1, 9, 50, 11, 1, 53, 0, 8, 13, 106],
+  ],
+  [
+    "GS ends a variable-length field as FNC1 in set B",
+    "10ABC\x1D17270101",
+    [105, 102, 10, 100, 33, 34, 35, 102, 99, 17, 27, 1, 1, 4, 106],
+  ],
+  ["a lone digit stays in set B", "1", [104, 102, 17, 34, 106]],
+];
 
 const SET_A = 0;
 const SET_B = 1;
@@ -90,6 +114,8 @@ const decode = (codewords: readonly number[]): string => {
     shifted = false;
     if (active === SET_C && codeword < 100) {
       text += String(codeword).padStart(2, "0");
+    } else if (codeword === 102) {
+      text += "\x1D";
     } else if (active !== SET_C && codeword < 96) {
       const code =
         active === SET_A && codeword >= 64 ? codeword - 64 : codeword + 32;
@@ -145,6 +171,33 @@ describe("toCode128Codewords", () => {
       expect(decode(codewords)).toBe(text);
       expect(codewords.at(-2)).toBe(checksumOf(codewords));
       expect(codewords.at(-1)).toBe(106);
+    }
+  });
+
+  test.each(GS1_REFERENCES)(
+    "should encode GS1-128: %s",
+    (_, text, expected) => {
+      expect(encodeGs1(text)).toEqual(expected);
+    }
+  );
+
+  test("should round-trip random GS1 element strings, FNC1 first", () => {
+    const random = makeRandom(7);
+    const alphabet = "0123456789\x1DAZ-";
+    for (let round = 0; round < 300; round++) {
+      const length = 1 + Math.floor(random() * 30);
+      let text = "";
+      for (let i = 0; i < length; i++) {
+        text += alphabet[Math.floor(random() * alphabet.length)];
+      }
+      const codewords = encodeGs1(text);
+      expect(codewords[1]).toBe(102);
+      expect(decode(codewords)).toBe(`\x1D${text}`);
+      expect(codewords.at(-2)).toBe(checksumOf(codewords));
+      // FNC1 costs one symbol in every set and, unlike a printable separator, keeps a set C run.
+      expect(codewords.length).toBeLessThanOrEqual(
+        encode(text.replaceAll("\x1D", "-")).length + 1
+      );
     }
   });
 

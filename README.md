@@ -4,7 +4,7 @@
 [![npm downloads](https://img.shields.io/npm/dm/@handijitcom/barcode.svg)](https://www.npmjs.com/package/@handijitcom/barcode)
 [![license](https://img.shields.io/npm/l/@handijitcom/barcode.svg)](./LICENSE)
 
-Code 128 barcodes for shipping labels, written from scratch in TypeScript. The
+Code 128 and GS1-128 barcodes for shipping labels, written from scratch in TypeScript. The
 encoder picks code sets A, B and C optimally (the shortest possible symbol), and
 the renderer returns a plain SVG string with crisp, whole-module bars, so the
 same call works in Node, in browsers, in workers and during SSR. Two small
@@ -12,13 +12,15 @@ helpers give you the label page sizes and the print CSS for thermal and A4
 labels; the label layout itself stays in your app.
 
 - **Zero runtime dependencies**, no DOM, no canvas, no side effects on import.
-- **2.27 kB** gzip for the minified browser bundle (`npm run size`).
+- **2.33 kB** gzip for the minified browser bundle (`npm run size`).
 - **Optimal encoding:** dynamic programming over code sets A/B/C with SHIFT,
   so digit runs, control characters and text mix in the fewest symbols.
 - **Print-ready SVG:** `shape-rendering="crispEdges"`, positions computed in
   whole modules, sizes in `px` or `mm`, a 10-module quiet zone by default.
+- **GS1-128:** FNC1 in start position and as the separator after a
+  variable-length field, on the same optimal planner.
 - **Accessible:** `role="img"`, `aria-label` and an optional `<title>`.
-- **68 unit tests, 100 % coverage** (statements, branches, functions, lines).
+- **76 unit tests, 100 % coverage** (statements, branches, functions, lines).
 
 ## Table of contents
 
@@ -77,9 +79,10 @@ Use it when you need Code 128 (shipping labels, tracking numbers, order and
 SKU codes, warehouse slips) as SVG or as raw module widths for your own
 renderer (canvas, PDF, ZPL).
 
-Do not use it for QR codes or other 2D symbologies (not in 1.0, see
-[Roadmap](#roadmap)), for GS1-128 / FNC1 application identifiers, or for text
-outside ASCII 0–127: Code 128 cannot encode it and the functions throw.
+Do not use it for QR codes or other 2D symbologies (see
+[Roadmap](#roadmap)), for checking GS1 application identifiers (`encodeGs1128`
+encodes the element string it is given), or for text outside ASCII 0–127:
+Code 128 cannot encode it and the functions throw.
 
 ## API reference
 
@@ -107,6 +110,28 @@ encodeCode128("12");
 Throws `TypeError` when `text` is not a string or contains a non-ASCII
 character (the message names the character and its index), `RangeError` when
 `text` is empty.
+
+### `encodeGs1128(elementString)`
+
+```ts
+encodeGs1128(elementString: string): number[]
+```
+
+Encodes a GS1 element string as GS1-128 and returns module widths in the same
+shape as `encodeCode128`. FNC1 follows the start symbol, and every GS
+character (`"\x1D"`, which is also what a scanner sends for FNC1) becomes the
+FNC1 that ends a variable-length field. The code sets are planned as in
+`encodeCode128`; FNC1 is one symbol in every set. The application identifiers
+are not checked: build and validate the element string in your GS1 layer.
+
+```ts
+// (01)09501101530008(10)ABC(17)270101: a GS after the variable-length lot.
+encodeGs1128("0109501101530008" + "10ABC\x1D" + "17270101");
+```
+
+Throws like `encodeCode128`, with `encodeGs1128:` in the message. A GS
+outside `encodeGs1128` is an ordinary control character (set A value 93), so
+`encodeCode128` output is unchanged.
 
 ### `code128Svg(text, options?)`
 
@@ -216,7 +241,7 @@ const src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(code128Svg("H
 
 ### Your own renderer
 
-`encodeCode128` returns module widths; multiply by the module size and
+`encodeCode128` and `encodeGs1128` return module widths; multiply by the module size and
 alternate bar and space, starting with a bar, to draw on a canvas, in a PDF or
 in a printer language.
 
@@ -231,6 +256,7 @@ in a printer language.
 | One control character inside text   | SHIFT (`"a\tb"`)                                                      |
 | Several control characters          | Start A or CODE A                                                     |
 | Ties                                | Fewest symbols first; then stay in the current set; then C, B, A      |
+| `encodeGs1128`: GS (`"\x1D"`)       | FNC1 (value 102) in any set; FNC1 also right after the start symbol   |
 | Non-ASCII, empty string, non-string | `TypeError`, `RangeError`, `TypeError`                                |
 
 The check symbol is (start value + Σ symbol value × position) mod 103.
@@ -258,10 +284,10 @@ Encoding is O(n) in time and memory.
 
 | File                 | Raw      | Gzip    | Brotli  |
 | -------------------- | -------- | ------- | ------- |
-| `build/index.mjs`    | 12.73 kB | 4.70 kB | 4.06 kB |
-| `build/index.cjs`    | 12.83 kB | 4.72 kB | 4.07 kB |
-| `build/index.umd.js` | 4.59 kB  | 2.27 kB | 2.03 kB |
-| `build/index.d.ts`   | 2.12 kB  | 0.91 kB | 0.77 kB |
+| `build/index.mjs`    | 14.03 kB | 5.10 kB | 4.40 kB |
+| `build/index.cjs`    | 14.15 kB | 5.12 kB | 4.42 kB |
+| `build/index.umd.js` | 4.78 kB  | 2.33 kB | 2.09 kB |
+| `build/index.d.ts`   | 2.56 kB  | 1.09 kB | 0.92 kB |
 
 The minified browser bundle has a 2800 B gzip budget; `npm run verify` fails
 above it.
@@ -288,12 +314,12 @@ unit or label size is a compile error.
 other character above ASCII 127 cannot be encoded in Code 128; transliterate
 first.
 
-**Does it support GS1-128 (FNC1)?** Not in 1.0.
+**Does it support GS1-128 (FNC1)?** Yes, since 1.1: `encodeGs1128`. The SVG
+renderer draws Code 128 only.
 
 ## Roadmap
 
-- QR code encoder and SVG renderer (not in 1.0).
-- GS1-128 / FNC1 support.
+- QR code encoder and SVG renderer.
 
 ## Contributing
 

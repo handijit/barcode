@@ -6,6 +6,7 @@ const EXPECTED_EXPORTS = [
   "LABEL_SIZES",
   "code128Svg",
   "encodeCode128",
+  "encodeGs1128",
   "labelPrintCss",
 ] as const;
 
@@ -19,6 +20,9 @@ describe("public entry point", () => {
       2, 1, 1, 2, 3, 2, 1, 1, 2, 2, 3, 2, 1, 2, 2, 2, 3, 1, 2, 3, 3, 1, 1, 1, 2,
     ]);
     expect(api.code128Svg("12")).toMatch(/^<svg /);
+    expect(api.encodeGs1128("12").slice(0, 12)).toEqual([
+      2, 1, 1, 2, 3, 2, 4, 1, 1, 1, 3, 1,
+    ]);
     expect(api.labelPrintCss("100x150")).toBe(
       "@page { size: 100mm 150mm; margin: 0; }"
     );

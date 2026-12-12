@@ -3,6 +3,7 @@ import { describe, expect, expectTypeOf, test } from "vitest";
 import {
   code128Svg,
   encodeCode128,
+  encodeGs1128,
   LABEL_SIZES,
   labelPrintCss,
 } from "../lib/index";
@@ -17,6 +18,10 @@ describe("type surface", () => {
   test("should type the encoder as string in, widths out", () => {
     expectTypeOf(encodeCode128).parameters.toEqualTypeOf<[text: string]>();
     expectTypeOf(encodeCode128("A")).toEqualTypeOf<number[]>();
+    expectTypeOf(encodeGs1128).parameters.toEqualTypeOf<
+      [elementString: string]
+    >();
+    expectTypeOf(encodeGs1128("01")).toEqualTypeOf<number[]>();
   });
 
   test("should type the SVG renderer with optional options", () => {

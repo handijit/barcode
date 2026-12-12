@@ -12,10 +12,14 @@ const SET_COUNT = 3;
 const START_CODEWORDS = [103, 104, 105] as const;
 const SWITCH_CODEWORDS = [101, 100, 99] as const;
 const SHIFT_CODEWORD = 98;
+// FNC1 has the same value in sets A, B and C.
+const FNC1_CODEWORD = 102;
 const STOP_CODEWORD = 106;
 const CHECKSUM_MODULUS = 103;
 
 const MAX_ASCII = 127;
+// In GS1 mode the GS control character (what a scanner sends for FNC1) stands for FNC1.
+const GROUP_SEPARATOR = 29;
 
 // Planner decisions per (position, code set); a switch is stored as ACTION_SWITCH + target set.
 const ACTION_ENCODE = 0;
@@ -26,9 +30,18 @@ const isDigit = (code: number): boolean => code >= 48 && code <= 57;
 
 const otherTextSet = (set: CodeSet): CodeSet => (set === SET_A ? SET_B : SET_A);
 
-/** Characters one codeword of `set` consumes at `index`, or 0 when the set cannot encode them. */
-const spanOf = (text: string, index: number, set: CodeSet): number => {
+/**
+ * Characters one codeword of `set` consumes at `index`, or 0 when the set cannot encode them.
+ * With `gs1`, GS is FNC1, which every set has.
+ */
+const spanOf = (
+  text: string,
+  index: number,
+  set: CodeSet,
+  gs1: boolean
+): number => {
   const code = text.charCodeAt(index);
+  if (gs1 && code === GROUP_SEPARATOR) return 1;
   // charCodeAt past the end is NaN, so a trailing single digit is never taken as a pair.
   if (set === SET_C) {
     return isDigit(code) && isDigit(text.charCodeAt(index + 1)) ? 2 : 0;
@@ -38,8 +51,14 @@ const spanOf = (text: string, index: number, set: CodeSet): number => {
 };
 
 /** Symbol value of the characters at `index` in `set`; the caller has checked `spanOf`. */
-const valueOf = (text: string, index: number, set: CodeSet): number => {
+const valueOf = (
+  text: string,
+  index: number,
+  set: CodeSet,
+  gs1: boolean
+): number => {
   const code = text.charCodeAt(index);
+  if (gs1 && code === GROUP_SEPARATOR) return FNC1_CODEWORD;
   if (set === SET_C) return (code - 48) * 10 + text.charCodeAt(index + 1) - 48;
   // Set A puts the control characters (0–31) after the printable ones: NUL is value 64.
   if (set === SET_A && code < 32) return code + 64;
@@ -70,7 +89,7 @@ const assertEncodable = (text: unknown, caller: string): string => {
  * Plans the shortest symbol sequence by dynamic programming over (position, current code set),
  * so CODE C runs, shifts and switches are placed optimally rather than by look-ahead heuristics.
  */
-const planDataCodewords = (text: string): number[] => {
+const planDataCodewords = (text: string, gs1: boolean): number[] => {
   const { length } = text;
   // cost[i * 3 + set]: fewest symbols that encode text[i..] when `set` is active; the row for
   // i = length stays 0.
@@ -84,9 +103,9 @@ const planDataCodewords = (text: string): number[] => {
     for (const set of SETS_BY_PREFERENCE) {
       let best = Infinity;
       let choice = ACTION_ENCODE;
-      const span = spanOf(text, index, set);
+      const span = spanOf(text, index, set, gs1);
       if (span > 0) best = 1 + costAt(index + span, set);
-      if (set !== SET_C && spanOf(text, index, otherTextSet(set)) > 0) {
+      if (set !== SET_C && spanOf(text, index, otherTextSet(set), gs1) > 0) {
         const shifted = 2 + costAt(index + 1, set);
         if (shifted < best) {
           best = shifted;
@@ -123,11 +142,14 @@ const planDataCodewords = (text: string): number[] => {
       set = (step - ACTION_SWITCH) as CodeSet;
       codewords.push(SWITCH_CODEWORDS[set]);
     } else if (step === ACTION_SHIFT) {
-      codewords.push(SHIFT_CODEWORD, valueOf(text, index, otherTextSet(set)));
+      codewords.push(
+        SHIFT_CODEWORD,
+        valueOf(text, index, otherTextSet(set), gs1)
+      );
       index += 1;
     } else {
-      codewords.push(valueOf(text, index, set));
-      index += spanOf(text, index, set);
+      codewords.push(valueOf(text, index, set, gs1));
+      index += spanOf(text, index, set, gs1);
     }
   }
   return codewords;
@@ -135,10 +157,19 @@ const planDataCodewords = (text: string): number[] => {
 
 /**
  * Full Code 128 symbol sequence for `text`: start, data, mod-103 check symbol and stop.
+ * With `gs1` (GS1-128) the data starts with FNC1 and every GS in `text` becomes FNC1.
  * Throws TypeError for a non-string or non-ASCII text and RangeError for an empty one.
  */
-const toCode128Codewords = (text: string, caller: string): number[] => {
-  const codewords = planDataCodewords(assertEncodable(text, caller));
+const toCode128Codewords = (
+  text: string,
+  caller: string,
+  gs1 = false
+): number[] => {
+  const data = assertEncodable(text, caller);
+  const codewords = planDataCodewords(
+    gs1 ? `${String.fromCharCode(GROUP_SEPARATOR)}${data}` : data,
+    gs1
+  );
   // The start symbol has weight 1, like the first data symbol.
   let checksum = codewords[0] as number;
   for (let position = 1; position < codewords.length; position++) {
