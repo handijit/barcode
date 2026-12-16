@@ -6,12 +6,17 @@ import {
   encodeGs1128,
   LABEL_SIZES,
   labelPrintCss,
+  partLabelDocument,
+  shelfLabelDocument,
 } from "../lib/index";
 import type {
   Code128SvgOptions,
   LabelDimensions,
+  LabelDocument,
   LabelSize,
   LengthUnit,
+  PartLabel,
+  ShelfLabel,
 } from "../lib/index";
 
 describe("type surface", () => {
@@ -41,7 +46,9 @@ describe("type surface", () => {
   });
 
   test("should narrow label sizes to the known keys", () => {
-    expectTypeOf<LabelSize>().toEqualTypeOf<"100x100" | "100x150" | "a4">();
+    expectTypeOf<LabelSize>().toEqualTypeOf<
+      "40x30" | "50x30" | "60x40" | "100x50" | "100x100" | "100x150" | "a4"
+    >();
     expectTypeOf(LABEL_SIZES.a4).toEqualTypeOf<LabelDimensions>();
     expectTypeOf(labelPrintCss).parameter(0).toEqualTypeOf<LabelSize>();
     // @ts-expect-error a5 is not a known label size
@@ -57,5 +64,27 @@ describe("type surface", () => {
       // @ts-expect-error dimensions are read-only
       LABEL_SIZES.a4.width = 1;
     }).toThrow(TypeError);
+  });
+
+  test("should type the label documents", () => {
+    expectTypeOf(partLabelDocument).parameter(0).toEqualTypeOf<PartLabel>();
+    expectTypeOf(shelfLabelDocument)
+      .parameter(0)
+      .toEqualTypeOf<readonly ShelfLabel[]>();
+    expectTypeOf(
+      partLabelDocument({ name: "a", partNo: "b", code: "c" })
+    ).toEqualTypeOf<LabelDocument>();
+    expectTypeOf<LabelDocument>().toEqualTypeOf<{
+      readonly html: string;
+      readonly widthMm: number;
+      readonly heightMm: number;
+      readonly pages: number;
+    }>();
+    expectTypeOf<PartLabel["shelf"]>().toEqualTypeOf<
+      string | null | undefined
+    >();
+    expectTypeOf<
+      NonNullable<Parameters<typeof partLabelDocument>[1]>["size"]
+    >().toEqualTypeOf<LabelSize | undefined>();
   });
 });

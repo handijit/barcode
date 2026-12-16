@@ -7,12 +7,13 @@
 Code 128 and GS1-128 barcodes for shipping labels, written from scratch in TypeScript. The
 encoder picks code sets A, B and C optimally (the shortest possible symbol), and
 the renderer returns a plain SVG string with crisp, whole-module bars, so the
-same call works in Node, in browsers, in workers and during SSR. Two small
-helpers give you the label page sizes and the print CSS for thermal and A4
-labels; the label layout itself stays in your app.
+same call works in Node, in browsers, in workers and during SSR. Small
+helpers give you the label page sizes and the print CSS for part, shelf,
+thermal and A4 labels, and two templates render complete printable part and
+shelf label documents.
 
 - **Zero runtime dependencies**, no DOM, no canvas, no side effects on import.
-- **2.33 kB** gzip for the minified browser bundle (`npm run size`).
+- **3.68 kB** gzip for the minified browser bundle (`npm run size`).
 - **Optimal encoding:** dynamic programming over code sets A/B/C with SHIFT,
   so digit runs, control characters and text mix in the fewest symbols.
 - **Print-ready SVG:** `shape-rendering="crispEdges"`, positions computed in
@@ -20,7 +21,10 @@ labels; the label layout itself stays in your app.
 - **GS1-128:** FNC1 in start position and as the separator after a
   variable-length field, on the same optimal planner.
 - **Accessible:** `role="img"`, `aria-label` and an optional `<title>`.
-- **76 unit tests, 100 % coverage** (statements, branches, functions, lines).
+- **Label templates:** `partLabelDocument` and `shelfLabelDocument` return one
+  standalone HTML document, one page per label, with the barcode sized to the
+  label.
+- **116 unit tests, 100 % coverage** (statements, branches, functions, lines).
 
 ## Table of contents
 
@@ -178,13 +182,18 @@ Edge cases:
 
 ```ts
 const LABEL_SIZES: Readonly<Record<LabelSize, LabelDimensions>>;
-// { "100x100": { width: 100, height: 100 },
+// { "40x30":   { width: 40,  height: 30 },
+//   "50x30":   { width: 50,  height: 30 },
+//   "60x40":   { width: 60,  height: 40 },
+//   "100x50":  { width: 100, height: 50 },
+//   "100x100": { width: 100, height: 100 },
 //   "100x150": { width: 100, height: 150 },
-//   a4:        { width: 210, height: 297 } }   (millimetres)
+//   a4:        { width: 210, height: 297 } }   (millimetres, width × height)
 ```
 
-Page sizes of common shipping labels: 100×100 mm and 100×150 mm (4×4″ and
-4×6″ thermal) and A4. The object and its entries are frozen.
+Page sizes of common labels: 40×30, 50×30, 60×40 and 100×50 mm part and shelf
+labels, 100×100 mm and 100×150 mm (4×4″ and 4×6″ thermal) shipping labels, and
+A4. The object and its entries are frozen.
 
 ### `labelPrintCss(size)`
 
@@ -200,6 +209,80 @@ labelPrintCss("100x150"); // "@page { size: 100mm 150mm; margin: 0; }"
 ```
 
 Throws `TypeError` for an unknown size (the message lists the valid ones).
+
+### `partLabelDocument(part, options?)`
+
+```ts
+partLabelDocument(part: PartLabel, options?: { size?: LabelSize; count?: number }): LabelDocument
+
+type PartLabel = { readonly name: string; readonly partNo: string; readonly code: string; readonly shelf?: string | null };
+type LabelDocument = { readonly html: string; readonly widthMm: number; readonly heightMm: number; readonly pages: number };
+```
+
+Renders `count` copies of a part label as one printable HTML document, one
+page per copy. Each label shows the part's name (bold, at most two lines, then
+an ellipsis), `Parça no <partNo>`, the Code 128 barcode of `code` with its
+text, and `Raf <shelf>` when `shelf` is given.
+
+| Option  | Type        | Default   | Description                                 |
+| ------- | ----------- | --------- | ------------------------------------------- |
+| `size`  | `LabelSize` | `"50x30"` | Label (page) size.                          |
+| `count` | `number`    | `1`       | Copies, one page each: an integer 1 to 500. |
+
+```ts
+const { html, pages } = partLabelDocument(
+  {
+    name: "Yağ filtresi",
+    partNo: "504209107",
+    code: "8680001234567",
+    shelf: "A-12",
+  },
+  { count: 3 }
+);
+// pages === 3; print `html` in an iframe or a new window.
+```
+
+### `shelfLabelDocument(labels, options?)`
+
+```ts
+shelfLabelDocument(labels: readonly ShelfLabel[], options?: { size?: LabelSize }): LabelDocument
+
+type ShelfLabel = { readonly shelf: string; readonly name: string; readonly partNo: string; readonly code: string };
+```
+
+Renders one shelf label per entry (a whole shelf is many entries) as one
+printable HTML document. Each label shows the shelf code large (the dominant
+text), the part's name, `Parça no <partNo>` and the Code 128 barcode of `code`.
+
+| Option | Type        | Default    | Description        |
+| ------ | ----------- | ---------- | ------------------ |
+| `size` | `LabelSize` | `"100x50"` | Label (page) size. |
+
+Output of both templates:
+
+- `html` is one complete standalone document: `<!doctype html>`, UTF-8,
+  a `<title>` (`Parça etiketi` / `Raf etiketi`), one `<style>` with
+  `labelPrintCss(size)` and the layout in millimetres, and one
+  `<section class="hd-label">` per page, each exactly the page size with
+  `break-after: page` (except the last). Black on white, a system sans-serif
+  font, font sizes derived from the label size. No scripts and no external
+  resources; the barcode is an inline SVG.
+- `code` is the text the bars encode (the part's barcode, else its part
+  number). Its module width is the 0.33 mm default, or narrower when the
+  symbol with its quiet zones would not fit the label's usable width; the
+  barcode never overflows the label.
+- `widthMm` / `heightMm` are `LABEL_SIZES[size]`; `pages` is the number of
+  labels.
+
+Edge cases:
+
+- Every text is HTML-escaped; characters XML 1.0 cannot carry are dropped.
+- A `shelf` that is `null`, `undefined`, empty or blank leaves out the
+  `Raf` line.
+- An unknown `size` throws `TypeError` like `labelPrintCss` (named after the
+  template); a `count` that is not an integer from 1 to 500 throws
+  `RangeError`; an empty `labels` array throws `RangeError`.
+- Errors for an invalid `code` are those of `encodeCode128`.
 
 ## Guides
 
@@ -284,12 +367,13 @@ Encoding is O(n) in time and memory.
 
 | File                 | Raw      | Gzip    | Brotli  |
 | -------------------- | -------- | ------- | ------- |
-| `build/index.mjs`    | 14.03 kB | 5.10 kB | 4.40 kB |
-| `build/index.cjs`    | 14.15 kB | 5.12 kB | 4.42 kB |
-| `build/index.umd.js` | 4.78 kB  | 2.33 kB | 2.09 kB |
-| `build/index.d.ts`   | 2.56 kB  | 1.09 kB | 0.92 kB |
+| `build/index.mjs`    | 21.55 kB | 7.49 kB | 6.49 kB |
+| `build/index.cjs`    | 21.72 kB | 7.51 kB | 6.53 kB |
+| `build/index.umd.js` | 7.93 kB  | 3.68 kB | 3.25 kB |
+| `build/index.d.ts`   | 4.70 kB  | 1.66 kB | 1.41 kB |
 
-The minified browser bundle has a 2800 B gzip budget; `npm run verify` fails
+The minified browser bundle has a 3800 B gzip budget (raised from 2800 B for
+the 1.2 label templates); `npm run verify` fails
 above it.
 
 | Entry      | File                                                             |
@@ -302,7 +386,8 @@ above it.
 ## TypeScript
 
 Exported types: `Code128SvgOptions`, `LengthUnit` (`"px" | "mm"`), `LabelSize`
-(`"100x100" | "100x150" | "a4"`) and `LabelDimensions`. Passing an unknown
+(`"40x30" | "50x30" | "60x40" | "100x50" | "100x100" | "100x150" | "a4"`),
+`LabelDimensions`, `LabelDocument`, `PartLabel` and `ShelfLabel`. Passing an unknown
 unit or label size is a compile error.
 
 ## FAQ
@@ -334,7 +419,7 @@ The ESLint, Prettier, TypeScript and Vitest settings come from
 [`@handijitcom/config`](https://github.com/handijit/config)'s library presets;
 CI runs the gate on Node 24 (the engines floor) and 26 (the Active LTS).
 
-68 unit tests (Vitest, node and jsdom), 100 % coverage of statements,
+116 unit tests (Vitest, node and jsdom), 100 % coverage of statements,
 branches, functions and lines. No third-party barcode code: the symbol table
 and the encoder are written here and checked against hand-computed references
 and an independent decoder in the tests.

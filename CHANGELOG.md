@@ -7,6 +7,21 @@ and the package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-16
+
+### Added
+
+- `LABEL_SIZES` and `LabelSize`: the part and shelf label sizes `40x30`, `50x30`, `60x40` and
+  `100x50` (millimetres, width × height); `labelPrintCss` accepts them.
+- `partLabelDocument(part, options?)`: `count` copies (1–500, default 1) of a part label (name,
+  `Parça no`, Code 128 barcode, optional `Raf`) as one standalone printable HTML document, one
+  page per copy, default size `50x30`.
+- `shelfLabelDocument(labels, options?)`: one shelf label per entry (large shelf code, name,
+  `Parça no`, Code 128 barcode) as one standalone printable HTML document, default size
+  `100x50`.
+- Types `LabelDocument`, `PartLabel` and `ShelfLabel`. Both templates size the barcode's module
+  width so the symbol, quiet zones included, fits the label width.
+
 ## [1.1.0] - 2026-12-12
 
 ### Added
@@ -31,6 +46,7 @@ First release.
 - `LABEL_SIZES` (`100x100`, `100x150`, `a4`, in millimetres) and
   `labelPrintCss(size)` for edge-to-edge `@page` print rules.
 
-[Unreleased]: https://github.com/handijit/barcode/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/handijit/barcode/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/handijit/barcode/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/handijit/barcode/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/handijit/barcode/releases/tag/v1.0.0
