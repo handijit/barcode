@@ -188,6 +188,8 @@ describe("contents", () => {
     expect(card).not.toContain("<img");
     expect(card).not.toContain('class="hdl-card__km');
     expect(card).not.toContain("Yağ:");
+    // Before the first maintenance the column still says so.
+    expect(card).toContain('Son bakım</span><span class="hdl-one">–</span>');
   });
 
   test("should print the kilometres the Turkish way", () => {

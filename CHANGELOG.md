@@ -7,6 +7,13 @@ and the package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-18
+
+### Fixed
+
+- The maintenance card says "Son bakım –" before a vehicle's first maintenance instead of
+  leaving its right column empty.
+
 ## [2.0.0] - 2026-12-18
 
 ### Added

@@ -67,7 +67,7 @@ const CSS = [
  * The vehicle's maintenance card (100×50 mm, thermal, black only): the company's logo (fit in
  * its box, never cropped; nothing without one), name and phone and the plate; "SONRAKİ BAKIM"
  * with its day large, "ya da N km" and "Hangisi önce gelirse"; the last maintenance's day and
- * kilometre, what was done and the oil.
+ * kilometre ("–" before the first), what was done and the oil.
  */
 const maintenanceCardDocument = (
   card: MaintenanceCard,
@@ -110,9 +110,7 @@ const maintenanceCardDocument = (
       ? ""
       : `<span class="hdl-card__km hdl-display hdl-one">ya da ${text(nextKm)}</span><span class="hdl-card__hint">Hangisi önce gelirse</span>`,
     `</div><div class="hdl-card__last">`,
-    last === ""
-      ? ""
-      : `<span class="hdl-card__label">Son bakım</span><span class="hdl-one">${text(last)}</span>`,
+    `<span class="hdl-card__label">Son bakım</span><span class="hdl-one">${last === "" ? "–" : text(last)}</span>`,
     done === null
       ? ""
       : `<span class="hdl-card__label hdl-card__gap">Yapılan</span><span class="hdl-one">${text(done)}</span>`,
