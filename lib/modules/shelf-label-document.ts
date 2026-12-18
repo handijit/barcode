@@ -1,66 +1,83 @@
-import { renderLabelDocument } from "../helpers/label-document.helper";
+import {
+  barcode,
+  labelDocument,
+  line,
+  optional,
+  px,
+  required,
+  text,
+} from "../helpers/label-document.helper";
 import type {
   LabelDocument,
-  LineStyle,
+  LabelDocumentOptions,
 } from "../helpers/label-document.helper";
-import type { LabelSize } from "./label-sizes";
 
 type ShelfLabel = {
-  /** Shelf code, the label's dominant text. */
+  /** Shelf code ("A-03-2"), the label's dominant text. */
   readonly shelf: string;
-  /** Name of the part stored on the shelf. */
-  readonly name: string;
-  /** Part number, printed as "Parça no <partNo>". */
-  readonly partNo: string;
-  /** Text the Code 128 barcode encodes: the part's barcode, else its part number. */
-  readonly code: string;
+  /** Where it is, in words ("A bloğu · 3. raf · 2. göz"); none when empty. */
+  readonly description?: string | null;
+  /** The group of what it holds ("Filtreler"); none when empty. */
+  readonly group?: string | null;
+  /** How many parts are on it; none when null. */
+  readonly partCount?: number | null;
+  /** What the Code 128 encodes and prints under the bars (default: `shelf`). */
+  readonly code?: string | null;
 };
 
-type ShelfLabelOptions = {
-  /** Label size (default "100x50"). */
-  size?: LabelSize;
-};
+type ShelfLabelOptions = LabelDocumentOptions;
 
 const CALLER = "shelfLabelDocument";
-const SHELF: LineStyle = {
-  className: "hd-shelf",
-  fontSize: 8,
-  lines: 1,
-  bold: true,
-};
-const NAME: LineStyle = {
-  className: "hd-name",
-  fontSize: 2.8,
-  lines: 1,
-  bold: true,
-};
-const PART_NO: LineStyle = {
-  className: "hd-no",
-  fontSize: 2.4,
-  lines: 1,
-  bold: false,
-};
 
-/** Renders shelf labels as one printable HTML document, one page per entry. */
+// The approved design (owner, 18 Dec 2026): 100×50 mm, drawn at 8 px a millimetre.
+const CSS = [
+  `.hdl-shelf{padding:${px(28)} ${px(36)};display:flex;gap:${px(36)};align-items:stretch}`,
+  `.hdl-shelf__main{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:${px(8)}}`,
+  `.hdl-shelf__caption{font-size:${px(20)};font-weight:600;letter-spacing:${px(2)}}`,
+  `.hdl-shelf__code{margin:0;font-weight:800;font-size:${px(120)};line-height:.95;letter-spacing:${px(2)}}`,
+  `.hdl-shelf__where{font-size:${px(22)};line-height:1.3}`,
+  `.hdl-shelf__foot{margin-top:auto;border-top:${line(3)} solid #000;padding-top:${px(12)};font-size:${px(22)};font-weight:600;line-height:1.3}`,
+  `.hdl-shelf__side{width:${px(220)};flex:none;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:${px(10)}}`,
+  `.hdl-shelf__text{max-width:100%;font-size:${px(20)};font-weight:600}`,
+].join("");
+
+/** "Filtreler · 6 parça": the group and the count, whichever is given. */
+const footOf = (group: string | null, count: number | null): string =>
+  [group, count === null ? null : `${String(count)} parça`]
+    .filter((each): each is string => each !== null)
+    .join(" · ");
+
+/**
+ * Shelf labels (100×50 mm, thermal, black only), one page each: "RAF", the shelf code very large,
+ * where it is, a rule, its group and part count; on the right the Code 128 of its code with the
+ * code under it.
+ */
 const shelfLabelDocument = (
   labels: readonly ShelfLabel[],
-  { size = "100x50" }: ShelfLabelOptions = {}
+  { fontCss }: ShelfLabelOptions = {}
 ): LabelDocument => {
   if (!Array.isArray(labels) || labels.length === 0) {
     throw new RangeError(`${CALLER}: labels must hold at least one label`);
   }
-  return renderLabelDocument(
-    { caller: CALLER, title: "Raf etiketi", styles: [SHELF, NAME, PART_NO] },
-    size,
-    labels.map(({ shelf, name, partNo, code }) => ({
-      above: [
-        { style: SHELF, text: shelf },
-        { style: NAME, text: name },
-        { style: PART_NO, text: `Parça no ${partNo}` },
-      ],
-      code,
-      below: [],
-    }))
+  const sections = labels.map((label) => {
+    const shelf = required(CALLER, "shelf", label.shelf);
+    const code = optional(label.code) ?? shelf;
+    const where = optional(label.description);
+    const count =
+      typeof label.partCount === "number" && Number.isFinite(label.partCount)
+        ? Math.max(0, Math.round(label.partCount))
+        : null;
+    const foot = footOf(optional(label.group), count);
+    return `<section class="hdl-label hdl-shelf"><div class="hdl-shelf__main"><span class="hdl-shelf__caption">RAF</span><h1 class="hdl-shelf__code hdl-display hdl-one">${text(shelf)}</h1><span class="hdl-shelf__where hdl-one">${where === null ? "&nbsp;" : text(where)}</span><div class="hdl-shelf__foot hdl-one">${foot === "" ? "&nbsp;" : text(foot)}</div></div><div class="hdl-shelf__side">${barcode(code, 27.5, 18.75)}<span class="hdl-shelf__text hdl-mono hdl-one">${text(code)}</span></div></section>`;
+  });
+  return labelDocument(
+    {
+      title: "Raf etiketi",
+      size: "100x50",
+      css: CSS,
+      ...(fontCss === undefined ? {} : { fontCss }),
+    },
+    sections
   );
 };
 

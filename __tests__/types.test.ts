@@ -6,8 +6,10 @@ import {
   encodeGs1128,
   LABEL_SIZES,
   labelPrintCss,
+  maintenanceCardDocument,
   partLabelDocument,
   shelfLabelDocument,
+  vehicleIntakeLabelDocument,
 } from "../lib/index";
 import type {
   Code128SvgOptions,
@@ -15,8 +17,10 @@ import type {
   LabelDocument,
   LabelSize,
   LengthUnit,
+  MaintenanceCard,
   PartLabel,
   ShelfLabel,
+  VehicleIntakeLabel,
 } from "../lib/index";
 
 describe("type surface", () => {
@@ -72,8 +76,14 @@ describe("type surface", () => {
       .parameter(0)
       .toEqualTypeOf<readonly ShelfLabel[]>();
     expectTypeOf(
-      partLabelDocument({ name: "a", partNo: "b", code: "c" })
+      partLabelDocument({ name: "a", stockCode: "c" })
     ).toEqualTypeOf<LabelDocument>();
+    expectTypeOf(vehicleIntakeLabelDocument)
+      .parameter(0)
+      .toEqualTypeOf<VehicleIntakeLabel>();
+    expectTypeOf(maintenanceCardDocument)
+      .parameter(0)
+      .toEqualTypeOf<MaintenanceCard>();
     expectTypeOf<LabelDocument>().toEqualTypeOf<{
       readonly html: string;
       readonly widthMm: number;
@@ -84,7 +94,7 @@ describe("type surface", () => {
       string | null | undefined
     >();
     expectTypeOf<
-      NonNullable<Parameters<typeof partLabelDocument>[1]>["size"]
-    >().toEqualTypeOf<LabelSize | undefined>();
+      NonNullable<Parameters<typeof partLabelDocument>[1]>["fontCss"]
+    >().toEqualTypeOf<string | undefined>();
   });
 });

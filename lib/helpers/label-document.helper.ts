@@ -6,7 +6,7 @@ import { labelDimensions } from "./label-size.helper";
 import { escapeXml } from "./xml.helper";
 
 type LabelDocument = {
-  /** One complete standalone HTML document, one `<section class="hd-label">` per page. */
+  /** One complete standalone HTML document, one `<section class="hdl-label">` per page. */
   readonly html: string;
   /** Page width in millimetres (`LABEL_SIZES[size].width`). */
   readonly widthMm: number;
@@ -16,153 +16,127 @@ type LabelDocument = {
   readonly pages: number;
 };
 
-/** One kind of text line on a label; sizes are in millimetres on the 40×30 reference label. */
-type LineStyle = {
-  readonly className: string;
-  readonly fontSize: number;
-  readonly lines: number;
-  readonly bold: boolean;
+/** What every label document takes beside its content. */
+type LabelDocumentOptions = {
+  /**
+   * `@font-face` rules for Archivo, Inter and IBM Plex Mono (the fonts as `data:` URLs, the way a
+   * program embeds them in its printouts, e.g. `@handijitcom/print`'s `readDocumentCss`). Without
+   * them the label falls back to the system's faces; the layout stays the same.
+   */
+  fontCss?: string;
 };
 
-type LabelLine = { readonly style: LineStyle; readonly text: string };
+const MAX_COPIES = 500;
+// The thinnest line a thermal head prints reliably (the owner's label rules, 18 Dec 2026).
+const MIN_LINE_MM = 0.3;
+const MAX_MODULE_WIDTH_MM = 0.5;
+const QUIET_ZONE_MODULES = 10;
+const MODULE_PRECISION = 1000;
 
-/** The content of one label: text lines, the Code 128 barcode of `code`, more text lines. */
-type LabelContent = {
-  readonly above: readonly LabelLine[];
-  readonly code: string;
-  readonly below: readonly LabelLine[];
-};
+const FONTS = {
+  display: `Archivo,system-ui,-apple-system,"Segoe UI","Helvetica Neue",Arial,sans-serif`,
+  body: `Inter,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif`,
+  mono: `"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace`,
+} as const;
 
-type LabelTemplate = {
-  readonly caller: string;
-  readonly title: string;
-  readonly styles: readonly LineStyle[];
-};
+/** A length of the 8 px = 1 mm design as CSS millimetres. */
+const px = (value: number): string => `${Number((value / 8).toFixed(3))}mm`;
 
-// Every length scales with the label: 1 on the 40×30 reference, capped so A4 stays sensible.
-const REFERENCE_WIDTH_MM = 40;
-const REFERENCE_HEIGHT_MM = 30;
-const MAX_SCALE = 3;
-const PADDING_MM = 1.5;
-const GAP_MM = 0.8;
-const LINE_HEIGHT = 1.2;
-const BARCODE_FONT_MM = 2.2;
-// code128Svg's text line is 1.4 em tall and its quiet zone 10 modules on each side.
-const BARCODE_TEXT_LINE_EM = 1.4;
-const QUIET_ZONE_MODULES = 20;
-const MAX_BAR_HEIGHT_MM = 15;
-const MIN_BAR_HEIGHT_MM = 1;
-// The code128Svg default; narrower only when the symbol would not fit the label otherwise.
-const MAX_MODULE_WIDTH_MM = 0.33;
-// Monospace glyphs are about 0.6 em wide; the barcode text must not be wider than the bars.
-const MONOSPACE_ADVANCE_EM = 0.62;
-const MODULE_PRECISION = 10_000;
-const FONT_STACK =
-  'system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif';
+/** A frame or rule of the design: at least `MIN_LINE_MM` thick. */
+const line = (designPx: number): string =>
+  `${Number(Math.max(designPx / 8, MIN_LINE_MM).toFixed(3))}mm`;
 
-const mm = (value: number): string => `${Number(value.toFixed(3))}mm`;
+/** Text, escaped for the HTML of a label. */
+const text = (value: string): string => escapeXml(value);
 
-/** Scale factor of every length on a `width` × `height` label (1 on the 40×30 reference). */
-const labelScale = (width: number, height: number): number =>
-  Math.min(height / REFERENCE_HEIGHT_MM, width / REFERENCE_WIDTH_MM, MAX_SCALE);
-
-/** Width left for the content of a `width` × `height` label, in millimetres. */
-const usableWidthMm = (width: number, height: number): number =>
-  width - 2 * PADDING_MM * labelScale(width, height);
-
-const styleCss = (
-  { className, fontSize, lines, bold }: LineStyle,
-  scale: number
-): string => {
-  const size = fontSize * scale;
-  const clamp =
-    lines > 1
-      ? `display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:${lines};line-clamp:${lines}`
-      : "white-space:nowrap;text-overflow:ellipsis";
-  return `.${className}{font-size:${mm(size)};line-height:${LINE_HEIGHT};max-height:${mm(size * LINE_HEIGHT * lines)};font-weight:${bold ? 700 : 400};${clamp}}`;
-};
-
-const lineHeightMm = ({ style }: LabelLine, scale: number): number =>
-  style.fontSize * scale * LINE_HEIGHT * style.lines;
-
-const renderLine = ({ style, text }: LabelLine): string =>
-  `<div class="${style.className}">${escapeXml(text)}</div>`;
-
-const renderLabel = (
-  { above, code, below }: LabelContent,
-  width: number,
-  height: number
-): string => {
-  const scale = labelScale(width, height);
-  const lines = [...above, ...below];
-  const textHeight = lines.reduce(
-    (total, line) => total + lineHeightMm(line, scale),
-    0
-  );
-  const barcodeFont = BARCODE_FONT_MM * scale;
-  // The barcode takes the height the text lines, the gaps and its own text line leave.
-  const freeHeight =
-    height -
-    2 * PADDING_MM * scale -
-    GAP_MM * scale * lines.length -
-    textHeight -
-    barcodeFont * BARCODE_TEXT_LINE_EM;
-  const barHeight = Math.max(
-    MIN_BAR_HEIGHT_MM,
-    Math.min(freeHeight, MAX_BAR_HEIGHT_MM * scale)
-  );
+/** A Code 128 barcode of `code` that fits `widthMm` × `heightMm` exactly or narrower, no text. */
+const barcode = (code: string, widthMm: number, heightMm: number): string => {
   const modules =
     encodeCode128(code).reduce((total, width) => total + width, 0) +
-    QUIET_ZONE_MODULES;
-  // Rounded down to the SVG's precision, so the rendered width never exceeds the usable width.
+    2 * QUIET_ZONE_MODULES;
   const moduleWidth = Math.min(
     MAX_MODULE_WIDTH_MM,
-    Math.floor((usableWidthMm(width, height) / modules) * MODULE_PRECISION) /
-      MODULE_PRECISION
+    Math.floor((widthMm / modules) * MODULE_PRECISION) / MODULE_PRECISION
   );
-  const svg = code128Svg(code, {
+  return code128Svg(code, {
     unit: "mm",
     moduleWidth,
-    height: barHeight,
-    fontSize: Math.min(
-      barcodeFont,
-      (modules * moduleWidth) / (MONOSPACE_ADVANCE_EM * code.length)
-    ),
+    height: heightMm,
+    quietZone: QUIET_ZONE_MODULES,
+    showText: false,
+    title: code,
   });
-  return `<section class="hd-label">${above.map(renderLine).join("")}${svg}${below.map(renderLine).join("")}</section>`;
 };
 
+/** A kilometre reading as people write it: "84.250 km". */
+const kmText = (km: number): string =>
+  `${String(Math.round(km)).replace(/\B(?=(\d{3})+(?!\d))/g, ".")} km`;
+
+/** Checks a copy count: an integer from 1 to 500. */
+const checkCount = (caller: string, count: number): void => {
+  if (!Number.isInteger(count) || count < 1 || count > MAX_COPIES) {
+    throw new RangeError(
+      `${caller}: count must be an integer from 1 to ${MAX_COPIES}, received ${String(count)}`
+    );
+  }
+};
+
+/** Checks a required text: a non-empty string. */
+const required = (caller: string, name: string, value: unknown): string => {
+  if (typeof value !== "string" || value.trim() === "") {
+    throw new TypeError(`${caller}: ${name} must be a non-empty string`);
+  }
+  return value;
+};
+
+/** An optional text: null, undefined or blank is none. */
+const optional = (value: string | null | undefined): string | null =>
+  typeof value === "string" && value.trim() !== "" ? value : null;
+
 /**
- * Renders `labels` as one standalone HTML document on `size` pages, one label per page, each
- * label repeated `copies` times.
+ * One standalone HTML document of `sections` (one label each) on `size` pages: black on white
+ * (thermal printing), the label's own `css`, the fonts when given.
  */
-const renderLabelDocument = (
-  { caller, title, styles }: LabelTemplate,
-  size: LabelSize,
-  labels: readonly LabelContent[],
-  copies = 1
+const labelDocument = (
+  {
+    title,
+    size,
+    css,
+    fontCss,
+  }: { title: string; size: LabelSize; css: string; fontCss?: string },
+  sections: readonly string[]
 ): LabelDocument => {
-  const { width, height } = labelDimensions(size, caller);
-  const scale = labelScale(width, height);
-  const css = [
+  const { width, height } = labelDimensions(size, title);
+  const style = [
+    typeof fontCss === "string" ? fontCss : "",
     labelPrintCss(size),
     "html,body{margin:0;padding:0;background:#fff;color:#000}",
-    `.hd-label{box-sizing:border-box;width:${mm(width)};height:${mm(height)};padding:${mm(PADDING_MM * scale)};display:flex;flex-direction:column;justify-content:center;gap:${mm(GAP_MM * scale)};overflow:hidden;background:#fff;color:#000;font-family:${FONT_STACK};break-after:page;print-color-adjust:exact;-webkit-print-color-adjust:exact}`,
-    ".hd-label:last-child{break-after:auto}",
-    ".hd-label>*{flex:none;min-width:0;overflow:hidden}",
-    ".hd-label>svg{display:block;margin:0 auto}",
-    ...styles.map((style) => styleCss(style, scale)),
+    `.hdl-label{box-sizing:border-box;width:${width}mm;height:${height}mm;overflow:hidden;position:relative;background:#fff;color:#000;font-family:${FONTS.body};break-after:page;print-color-adjust:exact;-webkit-print-color-adjust:exact}`,
+    ".hdl-label:last-child{break-after:auto}",
+    ".hdl-label *{box-sizing:border-box}",
+    ".hdl-one{display:block;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+    `.hdl-mono{font-family:${FONTS.mono}}`,
+    `.hdl-display{font-family:${FONTS.display}}`,
+    ".hdl-label svg{display:block}",
+    css,
   ].join("");
-  const sections = labels
-    .map((label) => renderLabel(label, width, height).repeat(copies))
-    .join("");
   return {
-    html: `<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>${escapeXml(title)}</title><style>${css}</style></head><body>${sections}</body></html>`,
+    html: `<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>${text(title)}</title><style>${style}</style></head><body>${sections.join("")}</body></html>`,
     widthMm: width,
     heightMm: height,
-    pages: labels.length * copies,
+    pages: sections.length,
   };
 };
 
-export { labelScale, renderLabelDocument, usableWidthMm };
-export type { LabelContent, LabelDocument, LineStyle };
+export {
+  barcode,
+  checkCount,
+  kmText,
+  labelDocument,
+  line,
+  optional,
+  px,
+  required,
+  text,
+};
+export type { LabelDocument, LabelDocumentOptions };

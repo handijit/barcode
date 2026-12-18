@@ -7,6 +7,25 @@ and the package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-18
+
+### Added
+
+- `vehicleIntakeLabelDocument(label, options?)` (60×40) and `maintenanceCardDocument(card,
+options?)` (100×50): the vehicle intake label and the vehicle maintenance card of the
+  approved designs (owner, 18 Dec 2026).
+- `fontCss` option on every label template: the `@font-face` rules of Archivo, Inter and IBM
+  Plex Mono to embed. Types `LabelDocumentOptions`, `VehicleIntakeLabel`, `MaintenanceCard`.
+
+### Changed (breaking)
+
+- `partLabelDocument` and `shelfLabelDocument` print the approved designs and replace the old
+  ones: a part label is 50×30 with `name`, `brand`, `oemNo`, `stockCode` (the barcode) and
+  `shelf` (`partNo`, `code` and `size` are gone); a shelf label is 100×50 with `shelf`,
+  `description`, `group`, `partCount` and `code` (`name`, `partNo` and `size` are gone).
+- Labels print black on white only, no line under 0.3 mm, long texts ellipsized on one line;
+  their classes are namespaced `hdl-`.
+
 ## [1.2.0] - 2026-12-16
 
 ### Added

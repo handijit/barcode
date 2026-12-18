@@ -8,8 +8,10 @@ const EXPECTED_EXPORTS = [
   "encodeCode128",
   "encodeGs1128",
   "labelPrintCss",
+  "maintenanceCardDocument",
   "partLabelDocument",
   "shelfLabelDocument",
+  "vehicleIntakeLabelDocument",
 ] as const;
 
 describe("public entry point", () => {
@@ -30,14 +32,9 @@ describe("public entry point", () => {
     );
     expect(api.LABEL_SIZES.a4.width).toBe(210);
     expect(
-      api.partLabelDocument({ name: "Filtre", partNo: "F-1", code: "F-1" })
-        .pages
+      api.partLabelDocument({ name: "Filtre", stockCode: "P-000001" }).pages
     ).toBe(1);
-    expect(
-      api.shelfLabelDocument([
-        { shelf: "A-01", name: "Filtre", partNo: "F-1", code: "F-1" },
-      ]).widthMm
-    ).toBe(100);
+    expect(api.shelfLabelDocument([{ shelf: "A-01" }]).widthMm).toBe(100);
   });
 
   test("should run the README quick start", () => {

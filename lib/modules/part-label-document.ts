@@ -1,74 +1,74 @@
-import { renderLabelDocument } from "../helpers/label-document.helper";
+import {
+  barcode,
+  checkCount,
+  labelDocument,
+  line,
+  optional,
+  px,
+  required,
+  text,
+} from "../helpers/label-document.helper";
 import type {
   LabelDocument,
-  LineStyle,
+  LabelDocumentOptions,
 } from "../helpers/label-document.helper";
-import type { LabelSize } from "./label-sizes";
 
 type PartLabel = {
-  /** Part name, printed bold on at most two lines. */
+  /** Part name (Archivo 700, one line). */
   readonly name: string;
-  /** Part number, printed as "Parça no <partNo>". */
-  readonly partNo: string;
-  /** Text the Code 128 barcode encodes: the part's barcode, else its part number. */
-  readonly code: string;
-  /** Shelf code, printed as "Raf <shelf>"; omitted when null or empty. */
+  /** Brand, printed before the OEM number ("Bosch · 0 451 103 316"); none when empty. */
+  readonly brand?: string | null;
+  /** OEM / manufacturer part number; none when empty. */
+  readonly oemNo?: string | null;
+  /** The stock code: the Code 128 barcode encodes it and it prints under the bars. */
+  readonly stockCode: string;
+  /** Shelf code, printed framed as "Raf <shelf>"; none when empty. */
   readonly shelf?: string | null;
 };
 
-type PartLabelOptions = {
-  /** Label size (default "50x30"). */
-  size?: LabelSize;
+type PartLabelOptions = LabelDocumentOptions & {
   /** Number of copies, one page each: an integer from 1 to 500 (default 1). */
   count?: number;
 };
 
 const CALLER = "partLabelDocument";
-const MAX_COUNT = 500;
-const NAME: LineStyle = {
-  className: "hd-name",
-  fontSize: 3,
-  lines: 2,
-  bold: true,
-};
-const PART_NO: LineStyle = {
-  className: "hd-no",
-  fontSize: 2.4,
-  lines: 1,
-  bold: false,
-};
-const SHELF: LineStyle = {
-  className: "hd-shelf",
-  fontSize: 2.4,
-  lines: 1,
-  bold: true,
-};
 
-/** Renders `count` copies of a part label as one printable HTML document, one page per copy. */
+// The approved design (owner, 18 Dec 2026): 50×30 mm, drawn at 8 px a millimetre.
+const CSS = [
+  `.hdl-part{padding:${px(16)} ${px(20)} ${px(12)};display:flex;flex-direction:column;gap:${px(6)}}`,
+  `.hdl-part__name{margin:0;font-weight:700;font-size:${px(30)};line-height:1.1}`,
+  `.hdl-part__sub{font-size:${px(16)};line-height:1.2}`,
+  `.hdl-part__bars{margin-top:auto}`,
+  `.hdl-part__foot{display:flex;justify-content:space-between;align-items:baseline;gap:${px(8)}}`,
+  `.hdl-part__code{font-size:${px(18)};font-weight:600}`,
+  `.hdl-part__shelf{flex:none;font-size:${px(18)};font-weight:600;border:${line(2)} solid #000;border-radius:${px(6)};padding:0 ${px(8)}}`,
+].join("");
+
+/**
+ * The part label (50×30 mm, thermal, black only): the part's name, its brand and OEM number, the
+ * Code 128 of its stock code, then the stock code and the framed shelf. `count` copies, one page
+ * each.
+ */
 const partLabelDocument = (
-  { name, partNo, code, shelf }: PartLabel,
-  { size = "50x30", count = 1 }: PartLabelOptions = {}
+  part: PartLabel,
+  { count = 1, fontCss }: PartLabelOptions = {}
 ): LabelDocument => {
-  if (!Number.isInteger(count) || count < 1 || count > MAX_COUNT) {
-    throw new RangeError(
-      `${CALLER}: count must be an integer from 1 to ${MAX_COUNT}, received ${String(count)}`
-    );
-  }
-  const hasShelf = typeof shelf === "string" && shelf.trim().length > 0;
-  return renderLabelDocument(
-    { caller: CALLER, title: "Parça etiketi", styles: [NAME, PART_NO, SHELF] },
-    size,
-    [
-      {
-        above: [
-          { style: NAME, text: name },
-          { style: PART_NO, text: `Parça no ${partNo}` },
-        ],
-        code,
-        below: hasShelf ? [{ style: SHELF, text: `Raf ${shelf}` }] : [],
-      },
-    ],
-    count
+  checkCount(CALLER, count);
+  const name = required(CALLER, "name", part.name);
+  const stockCode = required(CALLER, "stockCode", part.stockCode);
+  const sub = [optional(part.brand), optional(part.oemNo)]
+    .filter((each): each is string => each !== null)
+    .join(" · ");
+  const shelf = optional(part.shelf);
+  const section = `<section class="hdl-label hdl-part"><h1 class="hdl-part__name hdl-display hdl-one">${text(name)}</h1><div class="hdl-part__sub hdl-one">${sub === "" ? "&nbsp;" : text(sub)}</div><div class="hdl-part__bars">${barcode(stockCode, 45, 8)}</div><div class="hdl-part__foot"><span class="hdl-part__code hdl-mono hdl-one">${text(stockCode)}</span>${shelf === null ? "" : `<span class="hdl-part__shelf hdl-mono">Raf ${text(shelf)}</span>`}</div></section>`;
+  return labelDocument(
+    {
+      title: "Parça etiketi",
+      size: "50x30",
+      css: CSS,
+      ...(fontCss === undefined ? {} : { fontCss }),
+    },
+    Array.from({ length: count }, () => section)
   );
 };
 

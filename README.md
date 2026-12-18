@@ -9,11 +9,11 @@ encoder picks code sets A, B and C optimally (the shortest possible symbol), and
 the renderer returns a plain SVG string with crisp, whole-module bars, so the
 same call works in Node, in browsers, in workers and during SSR. Small
 helpers give you the label page sizes and the print CSS for part, shelf,
-thermal and A4 labels, and two templates render complete printable part and
-shelf label documents.
+thermal and A4 labels, and four templates render complete printable vehicle
+intake, part and shelf labels and a vehicle maintenance card.
 
 - **Zero runtime dependencies**, no DOM, no canvas, no side effects on import.
-- **3.68 kB** gzip for the minified browser bundle (`npm run size`).
+- **5.35 kB** gzip for the minified browser bundle (`npm run size`).
 - **Optimal encoding:** dynamic programming over code sets A/B/C with SHIFT,
   so digit runs, control characters and text mix in the fewest symbols.
 - **Print-ready SVG:** `shape-rendering="crispEdges"`, positions computed in
@@ -21,10 +21,10 @@ shelf label documents.
 - **GS1-128:** FNC1 in start position and as the separator after a
   variable-length field, on the same optimal planner.
 - **Accessible:** `role="img"`, `aria-label` and an optional `<title>`.
-- **Label templates:** `partLabelDocument` and `shelfLabelDocument` return one
-  standalone HTML document, one page per label, with the barcode sized to the
-  label.
-- **116 unit tests, 100 % coverage** (statements, branches, functions, lines).
+- **Label templates:** `vehicleIntakeLabelDocument`, `partLabelDocument`,
+  `shelfLabelDocument` and `maintenanceCardDocument` return one standalone HTML
+  document, one page per label, black only for thermal printers.
+- **102 unit tests, 100 % coverage** (statements, branches, functions, lines).
 
 ## Table of contents
 
@@ -210,79 +210,67 @@ labelPrintCss("100x150"); // "@page { size: 100mm 150mm; margin: 0; }"
 
 Throws `TypeError` for an unknown size (the message lists the valid ones).
 
-### `partLabelDocument(part, options?)`
+### Label documents (the approved Oto Servis designs)
+
+Four templates return one standalone printable HTML document each (`LabelDocument`: `html`,
+`widthMm`, `heightMm`, `pages`). They print on thermal labels: black on white only, no grey,
+no line thinner than 0.3 mm, every long text ellipsized on one line, real Code 128 bars sized to
+the design's box. The layouts are the owner's approved designs (18 Dec 2026, drawn at
+8 px = 1 mm); each is made for one size.
+
+| Template                                                  | Size   | Content                                                                                                                                                                                                      |
+| --------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `vehicleIntakeLabelDocument(label, { count?, fontCss? })` | 60×40  | Work order no (mono) and the time it came in; the plate large (Archivo 800) in a rounded frame; customer and work type; Code 128 of the work order no and the kilometres                                     |
+| `partLabelDocument(part, { count?, fontCss? })`           | 50×30  | Part name (Archivo 700), brand · OEM no, Code 128 of the stock code, the stock code (mono) and the framed `Raf X`                                                                                            |
+| `shelfLabelDocument(labels, { fontCss? })`                | 100×50 | `RAF`, the shelf code very large, where it is (blok · raf · göz), a rule, group and part count; the Code 128 of the shelf code on the right with its text                                                    |
+| `maintenanceCardDocument(card, { fontCss? })`             | 100×50 | Company logo (contained, never cropped; none without one), name, phone and plate; `SONRAKİ BAKIM` with the day large, `ya da N km`, `Hangisi önce gelirse`; last maintenance day and km, `Yapılan` and `Yağ` |
 
 ```ts
-partLabelDocument(part: PartLabel, options?: { size?: LabelSize; count?: number }): LabelDocument
-
-type PartLabel = { readonly name: string; readonly partNo: string; readonly code: string; readonly shelf?: string | null };
-type LabelDocument = { readonly html: string; readonly widthMm: number; readonly heightMm: number; readonly pages: number };
+type VehicleIntakeLabel = {
+  workOrderNo: string;
+  receivedAt: string;
+  plate: string;
+  customer?: string | null;
+  workType?: string | null;
+  km?: number | null;
+};
+type PartLabel = {
+  name: string;
+  brand?: string | null;
+  oemNo?: string | null;
+  stockCode: string;
+  shelf?: string | null;
+};
+type ShelfLabel = {
+  shelf: string;
+  description?: string | null;
+  group?: string | null;
+  partCount?: number | null;
+  code?: string | null;
+};
+type MaintenanceCard = {
+  logo?: string | null;
+  company: string;
+  phone?: string | null;
+  plate: string;
+  nextDate: string;
+  nextKm?: number | null;
+  lastDate?: string | null;
+  lastKm?: number | null;
+  done?: string | null;
+  oil?: string | null;
+};
 ```
 
-Renders `count` copies of a part label as one printable HTML document, one
-page per copy. Each label shows the part's name (bold, at most two lines, then
-an ellipsis), `Parça no <partNo>`, the Code 128 barcode of `code` with its
-text, and `Raf <shelf>` when `shelf` is given.
-
-| Option  | Type        | Default   | Description                                 |
-| ------- | ----------- | --------- | ------------------------------------------- |
-| `size`  | `LabelSize` | `"50x30"` | Label (page) size.                          |
-| `count` | `number`    | `1`       | Copies, one page each: an integer 1 to 500. |
-
-```ts
-const { html, pages } = partLabelDocument(
-  {
-    name: "Yağ filtresi",
-    partNo: "504209107",
-    code: "8680001234567",
-    shelf: "A-12",
-  },
-  { count: 3 }
-);
-// pages === 3; print `html` in an iframe or a new window.
-```
-
-### `shelfLabelDocument(labels, options?)`
-
-```ts
-shelfLabelDocument(labels: readonly ShelfLabel[], options?: { size?: LabelSize }): LabelDocument
-
-type ShelfLabel = { readonly shelf: string; readonly name: string; readonly partNo: string; readonly code: string };
-```
-
-Renders one shelf label per entry (a whole shelf is many entries) as one
-printable HTML document. Each label shows the shelf code large (the dominant
-text), the part's name, `Parça no <partNo>` and the Code 128 barcode of `code`.
-
-| Option | Type        | Default    | Description        |
-| ------ | ----------- | ---------- | ------------------ |
-| `size` | `LabelSize` | `"100x50"` | Label (page) size. |
-
-Output of both templates:
-
-- `html` is one complete standalone document: `<!doctype html>`, UTF-8,
-  a `<title>` (`Parça etiketi` / `Raf etiketi`), one `<style>` with
-  `labelPrintCss(size)` and the layout in millimetres, and one
-  `<section class="hd-label">` per page, each exactly the page size with
-  `break-after: page` (except the last). Black on white, a system sans-serif
-  font, font sizes derived from the label size. No scripts and no external
-  resources; the barcode is an inline SVG.
-- `code` is the text the bars encode (the part's barcode, else its part
-  number). Its module width is the 0.33 mm default, or narrower when the
-  symbol with its quiet zones would not fit the label's usable width; the
-  barcode never overflows the label.
-- `widthMm` / `heightMm` are `LABEL_SIZES[size]`; `pages` is the number of
-  labels.
-
-Edge cases:
-
+- `fontCss`: `@font-face` rules for Archivo, Inter and IBM Plex Mono with the fonts as `data:`
+  URLs (a program passes the fonts it embeds in its printouts). Without it the faces fall back
+  to the system's; the layout stays the same. Classes are namespaced `hdl-`, so a document
+  stylesheet passed along does not restyle the label.
+- Dates come in as they print (`"18.12.2026 · 09:40"`); kilometres as numbers (`84.250 km`).
+- `count`: copies, one page each, an integer 1 to 500 (else `RangeError`). A required text that
+  is empty throws `TypeError`; an empty `labels` array throws `RangeError`. A `logo` that is not
+  a `data:image/...;base64,` URL is left out.
 - Every text is HTML-escaped; characters XML 1.0 cannot carry are dropped.
-- A `shelf` that is `null`, `undefined`, empty or blank leaves out the
-  `Raf` line.
-- An unknown `size` throws `TypeError` like `labelPrintCss` (named after the
-  template); a `count` that is not an integer from 1 to 500 throws
-  `RangeError`; an empty `labels` array throws `RangeError`.
-- Errors for an invalid `code` are those of `encodeCode128`.
 
 ## Guides
 
@@ -367,13 +355,13 @@ Encoding is O(n) in time and memory.
 
 | File                 | Raw      | Gzip    | Brotli  |
 | -------------------- | -------- | ------- | ------- |
-| `build/index.mjs`    | 21.55 kB | 7.49 kB | 6.49 kB |
-| `build/index.cjs`    | 21.72 kB | 7.51 kB | 6.53 kB |
-| `build/index.umd.js` | 7.93 kB  | 3.68 kB | 3.25 kB |
-| `build/index.d.ts`   | 4.70 kB  | 1.66 kB | 1.41 kB |
+| `build/index.mjs`    | 30.64 kB | 9.54 kB | 8.31 kB |
+| `build/index.cjs`    | 30.88 kB | 9.57 kB | 8.32 kB |
+| `build/index.umd.js` | 14.80 kB | 5.34 kB | 4.71 kB |
+| `build/index.d.ts`   | 8.43 kB  | 2.79 kB | 2.42 kB |
 
-The minified browser bundle has a 3800 B gzip budget (raised from 2800 B for
-the 1.2 label templates); `npm run verify` fails
+The minified browser bundle has a 5600 B gzip budget (raised from 3800 B for
+the 2.0 label designs); `npm run verify` fails
 above it.
 
 | Entry      | File                                                             |
@@ -419,7 +407,7 @@ The ESLint, Prettier, TypeScript and Vitest settings come from
 [`@handijitcom/config`](https://github.com/handijit/config)'s library presets;
 CI runs the gate on Node 24 (the engines floor) and 26 (the Active LTS).
 
-116 unit tests (Vitest, node and jsdom), 100 % coverage of statements,
+102 unit tests (Vitest, node and jsdom), 100 % coverage of statements,
 branches, functions and lines. No third-party barcode code: the symbol table
 and the encoder are written here and checked against hand-computed references
 and an independent decoder in the tests.
