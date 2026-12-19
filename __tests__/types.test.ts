@@ -2,6 +2,7 @@ import { describe, expect, expectTypeOf, test } from "vitest";
 
 import {
   code128Svg,
+  deviceIntakeLabelDocument,
   encodeCode128,
   encodeGs1128,
   LABEL_SIZES,
@@ -13,6 +14,7 @@ import {
 } from "../lib/index";
 import type {
   Code128SvgOptions,
+  DeviceIntakeLabel,
   LabelDimensions,
   LabelDocument,
   LabelSize,
@@ -81,6 +83,9 @@ describe("type surface", () => {
     expectTypeOf(vehicleIntakeLabelDocument)
       .parameter(0)
       .toEqualTypeOf<VehicleIntakeLabel>();
+    expectTypeOf(deviceIntakeLabelDocument)
+      .parameter(0)
+      .toEqualTypeOf<DeviceIntakeLabel>();
     expectTypeOf(maintenanceCardDocument)
       .parameter(0)
       .toEqualTypeOf<MaintenanceCard>();

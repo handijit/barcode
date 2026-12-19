@@ -7,6 +7,15 @@ and the package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-20
+
+### Added
+
+- `deviceIntakeLabelDocument(label, options?)` (60×40): the device intake label, the vehicle
+  intake label's layout for a phone, a tablet or an appliance: the work order no and the time it
+  came in, the device's name in the frame, its identity (IMEI or serial no) under it, the
+  customer and the work type, and the Code 128 of the work order no. Type `DeviceIntakeLabel`.
+
 ## [2.0.1] - 2026-12-18
 
 ### Fixed

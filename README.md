@@ -24,7 +24,7 @@ intake, part and shelf labels and a vehicle maintenance card.
 - **Label templates:** `vehicleIntakeLabelDocument`, `partLabelDocument`,
   `shelfLabelDocument` and `maintenanceCardDocument` return one standalone HTML
   document, one page per label, black only for thermal printers.
-- **102 unit tests, 100 % coverage** (statements, branches, functions, lines).
+- **103 unit tests, 100 % coverage** (statements, branches, functions, lines).
 
 ## Table of contents
 
@@ -212,7 +212,7 @@ Throws `TypeError` for an unknown size (the message lists the valid ones).
 
 ### Label documents (the approved Oto Servis designs)
 
-Four templates return one standalone printable HTML document each (`LabelDocument`: `html`,
+Five templates return one standalone printable HTML document each (`LabelDocument`: `html`,
 `widthMm`, `heightMm`, `pages`). They print on thermal labels: black on white only, no grey,
 no line thinner than 0.3 mm, every long text ellipsized on one line, real Code 128 bars sized to
 the design's box. The layouts are the owner's approved designs (18 Dec 2026, drawn at
@@ -221,6 +221,7 @@ the design's box. The layouts are the owner's approved designs (18 Dec 2026, dra
 | Template                                                  | Size   | Content                                                                                                                                                                                                      |
 | --------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `vehicleIntakeLabelDocument(label, { count?, fontCss? })` | 60×40  | Work order no (mono) and the time it came in; the plate large (Archivo 800) in a rounded frame; customer and work type; Code 128 of the work order no and the kilometres                                     |
+| `deviceIntakeLabelDocument(label, { count?, fontCss? })`  | 60×40  | The vehicle intake label's layout for a device (2.1.0): the device’s name (Archivo 700) in the frame, its identity (IMEI or serial, mono) under it, customer and work type, Code 128 of the work order no    |
 | `partLabelDocument(part, { count?, fontCss? })`           | 50×30  | Part name (Archivo 700), brand · OEM no, Code 128 of the stock code, the stock code (mono) and the framed `Raf X`                                                                                            |
 | `shelfLabelDocument(labels, { fontCss? })`                | 100×50 | `RAF`, the shelf code very large, where it is (blok · raf · göz), a rule, group and part count; the Code 128 of the shelf code on the right with its text                                                    |
 | `maintenanceCardDocument(card, { fontCss? })`             | 100×50 | Company logo (contained, never cropped; none without one), name, phone and plate; `SONRAKİ BAKIM` with the day large, `ya da N km`, `Hangisi önce gelirse`; last maintenance day and km, `Yapılan` and `Yağ` |
@@ -233,6 +234,14 @@ type VehicleIntakeLabel = {
   customer?: string | null;
   workType?: string | null;
   km?: number | null;
+};
+type DeviceIntakeLabel = {
+  workOrderNo: string;
+  receivedAt: string;
+  device: string; // "Apple iPhone 13"
+  identity?: string | null; // "IMEI 352099001761481"
+  customer?: string | null;
+  workType?: string | null;
 };
 type PartLabel = {
   name: string;
@@ -353,12 +362,12 @@ Encoding is O(n) in time and memory.
 
 `npm run size`:
 
-| File                 | Raw      | Gzip    | Brotli  |
-| -------------------- | -------- | ------- | ------- |
-| `build/index.mjs`    | 30.64 kB | 9.54 kB | 8.31 kB |
-| `build/index.cjs`    | 30.88 kB | 9.57 kB | 8.32 kB |
-| `build/index.umd.js` | 14.80 kB | 5.34 kB | 4.71 kB |
-| `build/index.d.ts`   | 8.43 kB  | 2.79 kB | 2.42 kB |
+| File                 | Raw      | Gzip     | Brotli  |
+| -------------------- | -------- | -------- | ------- |
+| `build/index.mjs`    | 33.38 kB | 10.04 kB | 8.73 kB |
+| `build/index.cjs`    | 33.66 kB | 10.07 kB | 8.78 kB |
+| `build/index.umd.js` | 16.07 kB | 5.55 kB  | 4.91 kB |
+| `build/index.d.ts`   | 9.82 kB  | 3.03 kB  | 2.60 kB |
 
 The minified browser bundle has a 5600 B gzip budget (raised from 3800 B for
 the 2.0 label designs); `npm run verify` fails
@@ -407,7 +416,7 @@ The ESLint, Prettier, TypeScript and Vitest settings come from
 [`@handijitcom/config`](https://github.com/handijit/config)'s library presets;
 CI runs the gate on Node 24 (the engines floor) and 26 (the Active LTS).
 
-102 unit tests (Vitest, node and jsdom), 100 % coverage of statements,
+103 unit tests (Vitest, node and jsdom), 100 % coverage of statements,
 branches, functions and lines. No third-party barcode code: the symbol table
 and the encoder are written here and checked against hand-computed references
 and an independent decoder in the tests.

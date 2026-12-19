@@ -3,7 +3,6 @@ import {
   checkCount,
   kmText,
   labelDocument,
-  line,
   optional,
   px,
   required,
@@ -13,6 +12,10 @@ import type {
   LabelDocument,
   LabelDocumentOptions,
 } from "../helpers/label-document.helper";
+import {
+  INTAKE_HEAD_CSS,
+  INTAKE_ROW_CSS,
+} from "../helpers/intake-label.helper";
 
 type VehicleIntakeLabel = {
   /** The work order's number: printed at the top and encoded in the Code 128. */
@@ -38,15 +41,9 @@ const CALLER = "vehicleIntakeLabelDocument";
 
 // The approved design (owner, 18 Dec 2026): 60×40 mm, drawn at 8 px a millimetre.
 const CSS = [
-  `.hdl-intake{padding:${px(20)} ${px(24)} ${px(16)};display:flex;flex-direction:column;gap:${px(8)}}`,
-  `.hdl-intake__top{display:flex;justify-content:space-between;align-items:baseline;gap:${px(12)}}`,
-  `.hdl-intake__no{font-size:${px(18)};font-weight:600;letter-spacing:${px(0.5)}}`,
-  `.hdl-intake__when{flex:none;font-size:${px(16)};font-weight:500}`,
-  `.hdl-intake__frame{border:${line(3)} solid #000;border-radius:${px(8)};padding:${px(6)} ${px(12)};text-align:center}`,
+  INTAKE_HEAD_CSS,
   `.hdl-intake__plate{margin:0;font-weight:800;font-size:${px(52)};line-height:1.05;letter-spacing:${px(1)}}`,
-  `.hdl-intake__row{display:flex;justify-content:space-between;gap:${px(12)};font-size:${px(18)};line-height:1.2}`,
-  `.hdl-intake__customer{font-weight:600}`,
-  `.hdl-intake__type{flex:none;max-width:50%}`,
+  INTAKE_ROW_CSS,
   `.hdl-intake__foot{display:flex;align-items:flex-end;gap:${px(12)};margin-top:auto}`,
   `.hdl-intake__km{margin-left:auto;flex:none;font-size:${px(15)};line-height:1.25;text-align:right}`,
 ].join("");

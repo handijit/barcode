@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import encodeCode128 from "../lib/modules/encode-code128";
+import deviceIntakeLabelDocument from "../lib/modules/device-intake-label-document";
 import maintenanceCardDocument from "../lib/modules/maintenance-card-document";
 import partLabelDocument from "../lib/modules/part-label-document";
 import shelfLabelDocument from "../lib/modules/shelf-label-document";
@@ -28,6 +29,14 @@ const INTAKE = {
   customer: "Selin Özdemir",
   workType: "Periyodik bakım",
   km: 84_250,
+} as const;
+const DEVICE = {
+  workOrderNo: "ONR000057",
+  receivedAt: "20.12.2026 · 10:15",
+  device: "Apple iPhone 13",
+  identity: "IMEI 352099001761481",
+  customer: "Ayşe Yılmaz",
+  workType: "Ekran değişimi",
 } as const;
 const CARD = {
   logo: "data:image/png;base64,iVBORw0KGgo=",
@@ -61,6 +70,12 @@ describe("the approved label designs (golden renders)", () => {
     expect(doc.html).toMatchSnapshot();
   });
 
+  test("should render the device intake label at 60×40", () => {
+    const doc = deviceIntakeLabelDocument(DEVICE);
+    expect([doc.widthMm, doc.heightMm, doc.pages]).toEqual([60, 40, 1]);
+    expect(doc.html).toMatchSnapshot();
+  });
+
   test("should render the part label at 50×30", () => {
     const doc = partLabelDocument(PART);
     expect([doc.widthMm, doc.heightMm, doc.pages]).toEqual([50, 30, 1]);
@@ -83,6 +98,7 @@ describe("the approved label designs (golden renders)", () => {
 describe("thermal printing rules", () => {
   const all = [
     vehicleIntakeLabelDocument(INTAKE).html,
+    deviceIntakeLabelDocument(DEVICE).html,
     partLabelDocument(PART).html,
     shelfLabelDocument([SHELF]).html,
     maintenanceCardDocument(CARD).html,
@@ -121,6 +137,7 @@ describe("thermal printing rules", () => {
       '@font-face{font-family:"Inter";src:url(data:font/woff2;base64,AA==)}';
     for (const html of [
       vehicleIntakeLabelDocument(INTAKE, { fontCss }).html,
+      deviceIntakeLabelDocument(DEVICE, { fontCss }).html,
       partLabelDocument(PART, { fontCss }).html,
       shelfLabelDocument([SHELF], { fontCss }).html,
       maintenanceCardDocument(CARD, { fontCss }).html,
@@ -142,6 +159,9 @@ describe("real Code 128 barcodes", () => {
     expect(barcodes(vehicleIntakeLabelDocument(INTAKE).html)).toEqual([
       "IE000142",
     ]);
+    expect(barcodes(deviceIntakeLabelDocument(DEVICE).html)).toEqual([
+      "ONR000057",
+    ]);
     expect(barcodes(partLabelDocument(PART).html)).toEqual(["P-000124"]);
     expect(barcodes(shelfLabelDocument([SHELF]).html)).toEqual(["R-A-03-2"]);
     expect(barcodes(maintenanceCardDocument(CARD).html)).toEqual([]);
@@ -151,6 +171,9 @@ describe("real Code 128 barcodes", () => {
     expect(
       svgWidthsMm(vehicleIntakeLabelDocument(INTAKE).html)[0]
     ).toBeLessThanOrEqual(37.5);
+    expect(
+      svgWidthsMm(deviceIntakeLabelDocument(DEVICE).html)[0]
+    ).toBeLessThanOrEqual(52);
     expect(svgWidthsMm(partLabelDocument(PART).html)[0]).toBeLessThanOrEqual(
       45
     );
@@ -175,6 +198,16 @@ describe("contents", () => {
     }).html;
     expect(intake).not.toContain('class="hdl-intake__km"');
     expect(intake).not.toContain('class="hdl-intake__type');
+    const device = deviceIntakeLabelDocument({
+      workOrderNo: "ONR1",
+      receivedAt: "",
+      device: "Galaxy A54",
+    }).html;
+    expect(device).not.toContain('class="hdl-intake__identity');
+    expect(device).not.toContain('class="hdl-intake__type');
+    expect(device).toContain(
+      '<span class="hdl-intake__customer hdl-one">&nbsp;</span>'
+    );
     const part = partLabelDocument({
       name: "Buji",
       stockCode: "P-000001",
@@ -219,6 +252,7 @@ describe("contents", () => {
   test("should repeat copies, one page each", () => {
     expect(sections(partLabelDocument(PART, { count: 3 }).html)).toBe(3);
     expect(vehicleIntakeLabelDocument(INTAKE, { count: 2 }).pages).toBe(2);
+    expect(deviceIntakeLabelDocument(DEVICE, { count: 2 }).pages).toBe(2);
     expect(shelfLabelDocument([SHELF, { shelf: "B-01" }]).pages).toBe(2);
   });
 
@@ -229,6 +263,12 @@ describe("contents", () => {
     );
     expect(() => partLabelDocument({ ...PART, stockCode: " " })).toThrow(
       TypeError
+    );
+    expect(() => deviceIntakeLabelDocument({ ...DEVICE, device: "" })).toThrow(
+      TypeError
+    );
+    expect(() => deviceIntakeLabelDocument(DEVICE, { count: 0 })).toThrow(
+      RangeError
     );
     expect(() => shelfLabelDocument([])).toThrow(RangeError);
     expect(() => maintenanceCardDocument({ ...CARD, plate: "" })).toThrow(

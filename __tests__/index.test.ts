@@ -5,6 +5,7 @@ import * as api from "../lib/index";
 const EXPECTED_EXPORTS = [
   "LABEL_SIZES",
   "code128Svg",
+  "deviceIntakeLabelDocument",
   "encodeCode128",
   "encodeGs1128",
   "labelPrintCss",
