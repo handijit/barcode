@@ -1,4 +1,12 @@
 import {
+  displayAdvance,
+  fitText,
+  fittedStyle,
+  linesHtml,
+  monoAdvance,
+  READABLE_SIZE,
+} from "../helpers/fit-text.helper";
+import {
   barcode,
   labelDocument,
   layoutOf,
@@ -37,7 +45,16 @@ type ShelfLayout = {
   readonly css: string;
   /** The box of the bars: width and height in millimetres. */
   readonly bars: readonly [number, number];
+  /** The room of the shelf code: line width, font size and letter spacing (design px). */
+  readonly code: readonly [number, number, number];
+  /** The room of the code under the bars: line width and font size (design px). */
+  readonly text: readonly [number, number];
 };
+
+/** The shelf code's line height, in its font size. */
+const CODE_LEADING = 0.95;
+/** The line height of a code under the bars broken into lines. */
+const TEXT_LEADING = 1.15;
 
 // The approved design (owner, 18 Dec 2026): 100×50 mm, drawn at 8 px a millimetre.
 const WIDE_CSS = [
@@ -81,12 +98,51 @@ const LAYOUTS: Readonly<Record<ShelfLabelSize, ShelfLayout>> = {
   "40x30": {
     css: stackedCss({ padding: [10, 16], gap: 3, code: 52, text: 16 }),
     bars: [36, 7],
+    code: [288, 52, 1],
+    text: [288, 16],
   },
   "60x40": {
     css: stackedCss({ padding: [16, 24], gap: 5, code: 76, text: 18 }),
     bars: [54, 10],
+    code: [432, 76, 1],
+    text: [432, 18],
   },
-  "100x50": { css: WIDE_CSS, bars: [27.5, 18.75] },
+  "100x50": {
+    css: WIDE_CSS,
+    bars: [27.5, 18.75],
+    code: [472, 120, 2],
+    text: [220, 20],
+  },
+};
+
+/** The shelf code: as designed when it fits, else whole in the same box, smaller or in lines. */
+const shelfHtml = (shelf: string, { code }: ShelfLayout): string => {
+  const [width, size, spacing] = code;
+  const fitted = fitText(shelf, {
+    width,
+    size,
+    floor: size / 2,
+    advance: displayAdvance,
+    spacing,
+  });
+  return fitted === null
+    ? `<h1 class="hdl-shelf__code hdl-display hdl-one">${text(shelf)}</h1>`
+    : `<h1 class="hdl-shelf__code hdl-display" style="${fittedStyle(fitted.size, (size * CODE_LEADING) / fitted.lines.length)}">${linesHtml(fitted)}</h1>`;
+};
+
+/** The code under the bars, whole. */
+const barsTextHtml = (code: string, layout: ShelfLayout): string => {
+  const [width, size] = layout.text;
+  const fitted = fitText(code, {
+    width,
+    size,
+    floor: READABLE_SIZE,
+    advance: monoAdvance,
+    spacing: 0,
+  });
+  return fitted === null
+    ? `<span class="hdl-shelf__text hdl-mono hdl-one">${text(code)}</span>`
+    : `<span class="hdl-shelf__text hdl-mono" style="${fittedStyle(fitted.size, fitted.size * TEXT_LEADING)};text-align:center">${linesHtml(fitted)}</span>`;
 };
 
 /** "Filtreler · 6 parça": the group and the count, whichever is given. */
@@ -98,7 +154,8 @@ const footOf = (group: string | null, count: number | null): string =>
 /**
  * Shelf labels (100×50 mm unless `size` says otherwise, thermal, black only), one page each: "RAF", the shelf code very large,
  * where it is, a rule, its group and part count; on the right (under them on the small
- * sizes) the Code 128 of its code with the code under it.
+ * sizes) the Code 128 of its code with the code under it. A long code is never cut: it gets
+ * smaller, then breaks into lines.
  */
 const shelfLabelDocument = (
   labels: readonly ShelfLabel[],
@@ -117,7 +174,7 @@ const shelfLabelDocument = (
         ? Math.max(0, Math.round(label.partCount))
         : null;
     const foot = footOf(optional(label.group), count);
-    return `<section class="hdl-label hdl-shelf"><div class="hdl-shelf__main"><span class="hdl-shelf__caption">RAF</span><h1 class="hdl-shelf__code hdl-display hdl-one">${text(shelf)}</h1><span class="hdl-shelf__where hdl-one">${where === null ? "&nbsp;" : text(where)}</span><div class="hdl-shelf__foot hdl-one">${foot === "" ? "&nbsp;" : text(foot)}</div></div><div class="hdl-shelf__side">${barcode(code, ...layout.bars)}<span class="hdl-shelf__text hdl-mono hdl-one">${text(code)}</span></div></section>`;
+    return `<section class="hdl-label hdl-shelf"><div class="hdl-shelf__main"><span class="hdl-shelf__caption">RAF</span>${shelfHtml(shelf, layout)}<span class="hdl-shelf__where hdl-one">${where === null ? "&nbsp;" : text(where)}</span><div class="hdl-shelf__foot hdl-one">${foot === "" ? "&nbsp;" : text(foot)}</div></div><div class="hdl-shelf__side">${barcode(code, ...layout.bars)}${barsTextHtml(code, layout)}</div></section>`;
   });
   return labelDocument(
     {

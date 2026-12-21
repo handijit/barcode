@@ -13,7 +13,7 @@ thermal and A4 labels, and four templates render complete printable vehicle
 intake, part and shelf labels and a vehicle maintenance card.
 
 - **Zero runtime dependencies**, no DOM, no canvas, no side effects on import.
-- **5.93 kB** gzip for the minified browser bundle (`npm run size`).
+- **6.96 kB** gzip for the minified browser bundle (`npm run size`).
 - **Optimal encoding:** dynamic programming over code sets A/B/C with SHIFT,
   so digit runs, control characters and text mix in the fewest symbols.
 - **Print-ready SVG:** `shape-rendering="crispEdges"`, positions computed in
@@ -24,7 +24,7 @@ intake, part and shelf labels and a vehicle maintenance card.
 - **Label templates:** `vehicleIntakeLabelDocument`, `partLabelDocument`,
   `shelfLabelDocument` and `maintenanceCardDocument` return one standalone HTML
   document, one page per label, black only for thermal printers.
-- **113 unit tests, 100 % coverage** (statements, branches, functions, lines).
+- **131 unit tests, 100 % coverage** (statements, branches, functions, lines).
 
 ## Table of contents
 
@@ -214,10 +214,16 @@ Throws `TypeError` for an unknown size (the message lists the valid ones).
 
 Five templates return one standalone printable HTML document each (`LabelDocument`: `html`,
 `widthMm`, `heightMm`, `pages`). They print on thermal labels: black on white only, no grey,
-no line thinner than 0.3 mm, every long text ellipsized on one line, real Code 128 bars sized to
+no line thinner than 0.3 mm, every long name or description ellipsized on one line, real Code 128 bars sized to
 the design's box. The layouts are the owner's approved designs (18 Dec 2026, drawn at
 8 px = 1 mm); each is drawn for one size; the part and the
 shelf label also come in the other label sizes, the same rows scaled to the paper.
+
+On those two a code is never cut (the shelf code, the code under the bars, the stock code, the framed
+shelf): one that does not fit as designed prints smaller, then breaks into lines after a separator
+(`-`, `/`, `.`, `_`, a space), and inside a word only when it would get smaller than 2 mm. The rest
+of the label keeps its place. Widths are measured with Archivo and IBM Plex Mono, the faces `fontCss`
+embeds.
 
 | Template                                                       | Size   | Content                                                                                                                                                                                                      |
 | -------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -372,15 +378,15 @@ Encoding is O(n) in time and memory.
 
 `npm run size`:
 
-| File                 | Raw      | Gzip     | Brotli  |
-| -------------------- | -------- | -------- | ------- |
-| `build/index.mjs`    | 35.99 kB | 10.68 kB | 9.27 kB |
-| `build/index.cjs`    | 36.27 kB | 10.72 kB | 9.34 kB |
-| `build/index.umd.js` | 17.55 kB | 5.93 kB  | 5.23 kB |
-| `build/index.d.ts`   | 10.62 kB | 3.26 kB  | 2.79 kB |
+| File                 | Raw      | Gzip     | Brotli   |
+| -------------------- | -------- | -------- | -------- |
+| `build/index.mjs`    | 43.09 kB | 13.04 kB | 11.37 kB |
+| `build/index.cjs`    | 43.38 kB | 13.08 kB | 11.37 kB |
+| `build/index.umd.js` | 19.85 kB | 6.96 kB  | 6.16 kB  |
+| `build/index.d.ts`   | 10.72 kB | 3.31 kB  | 2.84 kB  |
 
-The minified browser bundle has a 6100 B gzip budget (raised from 3800 B for
-the 2.0 label designs); `npm run verify` fails
+The minified browser bundle has a 7100 B gzip budget (the label designs are
+3 kB of it, fitting a long code whole 1 kB); `npm run verify` fails
 above it.
 
 | Entry      | File                                                             |

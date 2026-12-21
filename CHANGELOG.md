@@ -7,6 +7,15 @@ and the package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-22
+
+### Fixed
+
+- **`shelfLabelDocument` and `partLabelDocument` never cut a code**, in every size. A long shelf code
+  printed as "DEP…" on the 100×50 label, and a stock code lost its end beside a long shelf on the
+  small ones. The shelf code, the code under the bars, the stock code and the framed shelf now print
+  smaller, then in lines, in the same place. A label whose codes fit prints byte for byte as before.
+
 ## [2.2.0] - 2026-12-22
 
 ### Added
