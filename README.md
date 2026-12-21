@@ -13,7 +13,7 @@ thermal and A4 labels, and four templates render complete printable vehicle
 intake, part and shelf labels and a vehicle maintenance card.
 
 - **Zero runtime dependencies**, no DOM, no canvas, no side effects on import.
-- **5.35 kB** gzip for the minified browser bundle (`npm run size`).
+- **5.93 kB** gzip for the minified browser bundle (`npm run size`).
 - **Optimal encoding:** dynamic programming over code sets A/B/C with SHIFT,
   so digit runs, control characters and text mix in the fewest symbols.
 - **Print-ready SVG:** `shape-rendering="crispEdges"`, positions computed in
@@ -24,7 +24,7 @@ intake, part and shelf labels and a vehicle maintenance card.
 - **Label templates:** `vehicleIntakeLabelDocument`, `partLabelDocument`,
   `shelfLabelDocument` and `maintenanceCardDocument` return one standalone HTML
   document, one page per label, black only for thermal printers.
-- **103 unit tests, 100 % coverage** (statements, branches, functions, lines).
+- **113 unit tests, 100 % coverage** (statements, branches, functions, lines).
 
 ## Table of contents
 
@@ -216,17 +216,19 @@ Five templates return one standalone printable HTML document each (`LabelDocumen
 `widthMm`, `heightMm`, `pages`). They print on thermal labels: black on white only, no grey,
 no line thinner than 0.3 mm, every long text ellipsized on one line, real Code 128 bars sized to
 the design's box. The layouts are the owner's approved designs (18 Dec 2026, drawn at
-8 px = 1 mm); each is made for one size.
+8 px = 1 mm); each is drawn for one size; the part and the
+shelf label also come in the other label sizes, the same rows scaled to the paper.
 
-| Template                                                  | Size   | Content                                                                                                                                                                                                      |
-| --------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `vehicleIntakeLabelDocument(label, { count?, fontCss? })` | 60×40  | Work order no (mono) and the time it came in; the plate large (Archivo 800) in a rounded frame; customer and work type; Code 128 of the work order no and the kilometres                                     |
-| `deviceIntakeLabelDocument(label, { count?, fontCss? })`  | 60×40  | The vehicle intake label's layout for a device (2.1.0): the device’s name (Archivo 700) in the frame, its identity (IMEI or serial, mono) under it, customer and work type, Code 128 of the work order no    |
-| `partLabelDocument(part, { count?, fontCss? })`           | 50×30  | Part name (Archivo 700), brand · OEM no, Code 128 of the stock code, the stock code (mono) and the framed `Raf X`                                                                                            |
-| `shelfLabelDocument(labels, { fontCss? })`                | 100×50 | `RAF`, the shelf code very large, where it is (blok · raf · göz), a rule, group and part count; the Code 128 of the shelf code on the right with its text                                                    |
-| `maintenanceCardDocument(card, { fontCss? })`             | 100×50 | Company logo (contained, never cropped; none without one), name, phone and plate; `SONRAKİ BAKIM` with the day large, `ya da N km`, `Hangisi önce gelirse`; last maintenance day and km, `Yapılan` and `Yağ` |
+| Template                                                       | Size   | Content                                                                                                                                                                                                      |
+| -------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `vehicleIntakeLabelDocument(label, { count?, fontCss? })`      | 60×40  | Work order no (mono) and the time it came in; the plate large (Archivo 800) in a rounded frame; customer and work type; Code 128 of the work order no and the kilometres                                     |
+| `deviceIntakeLabelDocument(label, { count?, fontCss? })`       | 60×40  | The vehicle intake label's layout for a device (2.1.0): the device’s name (Archivo 700) in the frame, its identity (IMEI or serial, mono) under it, customer and work type, Code 128 of the work order no    |
+| `partLabelDocument(part, { count?, size?, title?, fontCss? })` | 50×30  | Part name (Archivo 700), brand · OEM no, Code 128 of the stock code, the stock code (mono) and the framed `Raf X`                                                                                            |
+| `shelfLabelDocument(labels, { size?, title?, fontCss? })`      | 100×50 | `RAF`, the shelf code very large, where it is (blok · raf · göz), a rule, group and part count; the Code 128 of the shelf code on the right with its text                                                    |
+| `maintenanceCardDocument(card, { fontCss? })`                  | 100×50 | Company logo (contained, never cropped; none without one), name, phone and plate; `SONRAKİ BAKIM` with the day large, `ya da N km`, `Hangisi önce gelirse`; last maintenance day and km, `Yapılan` and `Yağ` |
 
 ```ts
+// A product label for a shop: partLabelDocument(product, { size: "40x30", title: "Ürün etiketi" })
 type VehicleIntakeLabel = {
   workOrderNo: string;
   receivedAt: string;
@@ -271,6 +273,14 @@ type MaintenanceCard = {
 };
 ```
 
+- `size` (2.2.0): the part label in `"40x30"`, `"50x30"` (default), `"60x40"` or `"100x50"`
+  (`PartLabelSize`); the shelf label in `"40x30"`, `"60x40"` or `"100x50"` (default)
+  (`ShelfLabelSize`), the bars under the text on the two small ones. Another size throws
+  `TypeError`.
+- `title` (2.2.0): the HTML document's title, which names the print job and is never printed on the
+  label (default "Parça etiketi" and "Raf etiketi"; blank is the default).
+- Bars narrow with the code's length: on a 40×30 label an EAN-13 keeps 0.25 mm modules (two dots
+  at 203 dpi); a code much longer than that needs a wider label.
 - `fontCss`: `@font-face` rules for Archivo, Inter and IBM Plex Mono with the fonts as `data:`
   URLs (a program passes the fonts it embeds in its printouts). Without it the faces fall back
   to the system's; the layout stays the same. Classes are namespaced `hdl-`, so a document
@@ -364,12 +374,12 @@ Encoding is O(n) in time and memory.
 
 | File                 | Raw      | Gzip     | Brotli  |
 | -------------------- | -------- | -------- | ------- |
-| `build/index.mjs`    | 33.38 kB | 10.04 kB | 8.73 kB |
-| `build/index.cjs`    | 33.66 kB | 10.07 kB | 8.78 kB |
-| `build/index.umd.js` | 16.07 kB | 5.55 kB  | 4.91 kB |
-| `build/index.d.ts`   | 9.82 kB  | 3.03 kB  | 2.60 kB |
+| `build/index.mjs`    | 35.99 kB | 10.68 kB | 9.27 kB |
+| `build/index.cjs`    | 36.27 kB | 10.72 kB | 9.34 kB |
+| `build/index.umd.js` | 17.55 kB | 5.93 kB  | 5.23 kB |
+| `build/index.d.ts`   | 10.62 kB | 3.26 kB  | 2.79 kB |
 
-The minified browser bundle has a 5600 B gzip budget (raised from 3800 B for
+The minified browser bundle has a 6100 B gzip budget (raised from 3800 B for
 the 2.0 label designs); `npm run verify` fails
 above it.
 
@@ -384,7 +394,8 @@ above it.
 
 Exported types: `Code128SvgOptions`, `LengthUnit` (`"px" | "mm"`), `LabelSize`
 (`"40x30" | "50x30" | "60x40" | "100x50" | "100x100" | "100x150" | "a4"`),
-`LabelDimensions`, `LabelDocument`, `PartLabel` and `ShelfLabel`. Passing an unknown
+`LabelDimensions`, `LabelDocument`, `PartLabel`, `PartLabelSize`, `ShelfLabel` and
+`ShelfLabelSize`. Passing an unknown
 unit or label size is a compile error.
 
 ## FAQ
@@ -416,7 +427,7 @@ The ESLint, Prettier, TypeScript and Vitest settings come from
 [`@handijitcom/config`](https://github.com/handijit/config)'s library presets;
 CI runs the gate on Node 24 (the engines floor) and 26 (the Active LTS).
 
-103 unit tests (Vitest, node and jsdom), 100 % coverage of statements,
+113 unit tests (Vitest, node and jsdom), 100 % coverage of statements,
 branches, functions and lines. No third-party barcode code: the symbol table
 and the encoder are written here and checked against hand-computed references
 and an independent decoder in the tests.

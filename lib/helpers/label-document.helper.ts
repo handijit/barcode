@@ -26,6 +26,17 @@ type LabelDocumentOptions = {
   fontCss?: string;
 };
 
+/** What a label made in several sizes takes beside its content. */
+type SizedLabelOptions<Size extends LabelSize> = LabelDocumentOptions & {
+  /** The label's size, one of the sizes the template is laid out for. */
+  size?: Size;
+  /**
+   * The HTML document's title (the print job's name; never printed on the label). Blank is the
+   * template's own title.
+   */
+  title?: string;
+};
+
 const MAX_COPIES = 500;
 // The thinnest line a thermal head prints reliably (the owner's label rules, 18 Dec 2026).
 const MIN_LINE_MM = 0.3;
@@ -89,6 +100,23 @@ const required = (caller: string, name: string, value: unknown): string => {
   return value;
 };
 
+/** The layout of `size`; throws TypeError, naming `caller`, for a size the template is not made in. */
+const layoutOf = <Size extends LabelSize, Layout>(
+  caller: string,
+  layouts: Readonly<Record<Size, Layout>>,
+  size: Size
+): Layout => {
+  if (!Object.hasOwn(layouts, size)) {
+    const expected = Object.keys(layouts)
+      .map((key) => `"${key}"`)
+      .join(", ");
+    throw new TypeError(
+      `${caller}: unknown label size ${String(size)}; expected one of ${expected}`
+    );
+  }
+  return layouts[size];
+};
+
 /** An optional text: null, undefined or blank is none. */
 const optional = (value: string | null | undefined): string | null =>
   typeof value === "string" && value.trim() !== "" ? value : null;
@@ -133,10 +161,11 @@ export {
   checkCount,
   kmText,
   labelDocument,
+  layoutOf,
   line,
   optional,
   px,
   required,
   text,
 };
-export type { LabelDocument, LabelDocumentOptions };
+export type { LabelDocument, LabelDocumentOptions, SizedLabelOptions };

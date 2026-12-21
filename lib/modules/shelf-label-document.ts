@@ -1,6 +1,7 @@
 import {
   barcode,
   labelDocument,
+  layoutOf,
   line,
   optional,
   px,
@@ -9,7 +10,7 @@ import {
 } from "../helpers/label-document.helper";
 import type {
   LabelDocument,
-  LabelDocumentOptions,
+  SizedLabelOptions,
 } from "../helpers/label-document.helper";
 
 type ShelfLabel = {
@@ -25,12 +26,21 @@ type ShelfLabel = {
   readonly code?: string | null;
 };
 
-type ShelfLabelOptions = LabelDocumentOptions;
+/** The sizes the shelf label is laid out for. */
+type ShelfLabelSize = "40x30" | "60x40" | "100x50";
+
+type ShelfLabelOptions = SizedLabelOptions<ShelfLabelSize>;
 
 const CALLER = "shelfLabelDocument";
 
+type ShelfLayout = {
+  readonly css: string;
+  /** The box of the bars: width and height in millimetres. */
+  readonly bars: readonly [number, number];
+};
+
 // The approved design (owner, 18 Dec 2026): 100×50 mm, drawn at 8 px a millimetre.
-const CSS = [
+const WIDE_CSS = [
   `.hdl-shelf{padding:${px(28)} ${px(36)};display:flex;gap:${px(36)};align-items:stretch}`,
   `.hdl-shelf__main{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:${px(8)}}`,
   `.hdl-shelf__caption{font-size:${px(20)};font-weight:600;letter-spacing:${px(2)}}`,
@@ -41,6 +51,44 @@ const CSS = [
   `.hdl-shelf__text{max-width:100%;font-size:${px(20)};font-weight:600}`,
 ].join("");
 
+/**
+ * The small sizes: the same parts, the bars under the text over the label's whole width (beside it
+ * they would be too narrow to scan). Lengths in design px.
+ */
+const stackedCss = ({
+  padding: [block, inline],
+  gap,
+  code,
+  text: size,
+}: {
+  padding: readonly [number, number];
+  gap: number;
+  code: number;
+  text: number;
+}): string =>
+  [
+    `.hdl-shelf{padding:${px(block)} ${px(inline)};display:flex;flex-direction:column;justify-content:space-between}`,
+    `.hdl-shelf__main{min-width:0;display:flex;flex-direction:column;gap:${px(gap)}}`,
+    `.hdl-shelf__caption{font-size:${px(size)};font-weight:600;letter-spacing:${px(1)};line-height:1.1}`,
+    `.hdl-shelf__code{margin:0;font-weight:800;font-size:${px(code)};line-height:.95;letter-spacing:${px(1)}}`,
+    `.hdl-shelf__where{font-size:${px(size)};line-height:1.3}`,
+    `.hdl-shelf__foot{border-top:${line(2)} solid #000;padding-top:${px(gap)};font-size:${px(size)};font-weight:600;line-height:1.3}`,
+    `.hdl-shelf__side{display:flex;flex-direction:column;align-items:center;gap:${px(gap)}}`,
+    `.hdl-shelf__text{max-width:100%;font-size:${px(size)};font-weight:600;line-height:1.2}`,
+  ].join("");
+
+const LAYOUTS: Readonly<Record<ShelfLabelSize, ShelfLayout>> = {
+  "40x30": {
+    css: stackedCss({ padding: [10, 16], gap: 3, code: 52, text: 16 }),
+    bars: [36, 7],
+  },
+  "60x40": {
+    css: stackedCss({ padding: [16, 24], gap: 5, code: 76, text: 18 }),
+    bars: [54, 10],
+  },
+  "100x50": { css: WIDE_CSS, bars: [27.5, 18.75] },
+};
+
 /** "Filtreler · 6 parça": the group and the count, whichever is given. */
 const footOf = (group: string | null, count: number | null): string =>
   [group, count === null ? null : `${String(count)} parça`]
@@ -48,17 +96,18 @@ const footOf = (group: string | null, count: number | null): string =>
     .join(" · ");
 
 /**
- * Shelf labels (100×50 mm, thermal, black only), one page each: "RAF", the shelf code very large,
- * where it is, a rule, its group and part count; on the right the Code 128 of its code with the
- * code under it.
+ * Shelf labels (100×50 mm unless `size` says otherwise, thermal, black only), one page each: "RAF", the shelf code very large,
+ * where it is, a rule, its group and part count; on the right (under them on the small
+ * sizes) the Code 128 of its code with the code under it.
  */
 const shelfLabelDocument = (
   labels: readonly ShelfLabel[],
-  { fontCss }: ShelfLabelOptions = {}
+  { fontCss, size = "100x50", title }: ShelfLabelOptions = {}
 ): LabelDocument => {
   if (!Array.isArray(labels) || labels.length === 0) {
     throw new RangeError(`${CALLER}: labels must hold at least one label`);
   }
+  const layout = layoutOf(CALLER, LAYOUTS, size);
   const sections = labels.map((label) => {
     const shelf = required(CALLER, "shelf", label.shelf);
     const code = optional(label.code) ?? shelf;
@@ -68,18 +117,18 @@ const shelfLabelDocument = (
         ? Math.max(0, Math.round(label.partCount))
         : null;
     const foot = footOf(optional(label.group), count);
-    return `<section class="hdl-label hdl-shelf"><div class="hdl-shelf__main"><span class="hdl-shelf__caption">RAF</span><h1 class="hdl-shelf__code hdl-display hdl-one">${text(shelf)}</h1><span class="hdl-shelf__where hdl-one">${where === null ? "&nbsp;" : text(where)}</span><div class="hdl-shelf__foot hdl-one">${foot === "" ? "&nbsp;" : text(foot)}</div></div><div class="hdl-shelf__side">${barcode(code, 27.5, 18.75)}<span class="hdl-shelf__text hdl-mono hdl-one">${text(code)}</span></div></section>`;
+    return `<section class="hdl-label hdl-shelf"><div class="hdl-shelf__main"><span class="hdl-shelf__caption">RAF</span><h1 class="hdl-shelf__code hdl-display hdl-one">${text(shelf)}</h1><span class="hdl-shelf__where hdl-one">${where === null ? "&nbsp;" : text(where)}</span><div class="hdl-shelf__foot hdl-one">${foot === "" ? "&nbsp;" : text(foot)}</div></div><div class="hdl-shelf__side">${barcode(code, ...layout.bars)}<span class="hdl-shelf__text hdl-mono hdl-one">${text(code)}</span></div></section>`;
   });
   return labelDocument(
     {
-      title: "Raf etiketi",
-      size: "100x50",
-      css: CSS,
+      title: optional(title) ?? "Raf etiketi",
+      size,
+      css: layout.css,
       ...(fontCss === undefined ? {} : { fontCss }),
     },
     sections
   );
 };
 
-export type { ShelfLabel, ShelfLabelOptions };
+export type { ShelfLabel, ShelfLabelOptions, ShelfLabelSize };
 export default shelfLabelDocument;

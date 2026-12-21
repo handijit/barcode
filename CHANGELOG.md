@@ -7,6 +7,19 @@ and the package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-22
+
+### Added
+
+- `partLabelDocument(part, { size })`: the part or product label in `40x30`, `60x40` and `100x50`
+  beside the default `50x30`. Type `PartLabelSize`.
+- `shelfLabelDocument(labels, { size })`: the shelf label in `40x30` and `60x40` beside the default
+  `100x50`; on the small ones the bars stand under the text over the label's width. Type
+  `ShelfLabelSize`.
+- `title` option on both: the HTML document's title (default "Parça etiketi", "Raf etiketi").
+
+The two approved designs print exactly as before.
+
 ## [2.1.0] - 2026-12-20
 
 ### Added

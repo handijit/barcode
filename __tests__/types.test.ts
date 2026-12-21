@@ -21,7 +21,9 @@ import type {
   LengthUnit,
   MaintenanceCard,
   PartLabel,
+  PartLabelSize,
   ShelfLabel,
+  ShelfLabelSize,
   VehicleIntakeLabel,
 } from "../lib/index";
 
@@ -101,5 +103,11 @@ describe("type surface", () => {
     expectTypeOf<
       NonNullable<Parameters<typeof partLabelDocument>[1]>["fontCss"]
     >().toEqualTypeOf<string | undefined>();
+    expectTypeOf<PartLabelSize>().toEqualTypeOf<
+      "40x30" | "50x30" | "60x40" | "100x50"
+    >();
+    expectTypeOf<ShelfLabelSize>().toEqualTypeOf<
+      "40x30" | "60x40" | "100x50"
+    >();
   });
 });

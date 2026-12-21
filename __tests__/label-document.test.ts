@@ -276,3 +276,91 @@ describe("contents", () => {
     );
   });
 });
+
+describe("the part and shelf label in the other sizes", () => {
+  const PART_SIZES = ["40x30", "50x30", "60x40", "100x50"] as const;
+  const SHELF_SIZES = ["40x30", "60x40", "100x50"] as const;
+
+  test.each(["40x30", "60x40", "100x50"] as const)(
+    "should render the part label at %s",
+    (size) => {
+      expect(partLabelDocument(PART, { size }).html).toMatchSnapshot();
+    }
+  );
+
+  test.each(["40x30", "60x40"] as const)(
+    "should render the shelf label at %s",
+    (size) => {
+      expect(shelfLabelDocument([SHELF], { size }).html).toMatchSnapshot();
+    }
+  );
+
+  test("should keep the approved designs as the defaults", () => {
+    expect(partLabelDocument(PART, { size: "50x30" })).toEqual(
+      partLabelDocument(PART)
+    );
+    expect(shelfLabelDocument([SHELF], { size: "100x50" })).toEqual(
+      shelfLabelDocument([SHELF])
+    );
+  });
+
+  test("should print each on its own page size, the bars inside it", () => {
+    for (const [size, doc] of [
+      ...PART_SIZES.map(
+        (each) => [each, partLabelDocument(PART, { size: each })] as const
+      ),
+      ...SHELF_SIZES.map(
+        (each) => [each, shelfLabelDocument([SHELF], { size: each })] as const
+      ),
+    ]) {
+      expect(`${doc.widthMm}x${doc.heightMm}`).toBe(size);
+      expect(doc.html).toContain(
+        `@page { size: ${doc.widthMm}mm ${doc.heightMm}mm; margin: 0; }`
+      );
+      expect(svgWidthsMm(doc.html)[0]).toBeLessThanOrEqual(doc.widthMm - 4);
+      for (const match of doc.html.matchAll(
+        /border(?:-\w+)?:([\d.]+)mm solid/g
+      ))
+        expect(Number(match[1])).toBeGreaterThanOrEqual(0.3);
+    }
+  });
+
+  test("should keep an EAN-13's bars scannable on the smallest label", () => {
+    const html = partLabelDocument(
+      { ...PART, stockCode: "8690000000012" },
+      { size: "40x30" }
+    ).html;
+    const modules =
+      encodeCode128("8690000000012").reduce((sum, width) => sum + width, 0) +
+      20;
+    // 0.25 mm: two dots of a 203 dpi head.
+    expect((svgWidthsMm(html)[0] as number) / modules).toBeGreaterThanOrEqual(
+      0.25
+    );
+  });
+
+  test("should take the document's title, escaped; blank is the template's own", () => {
+    expect(partLabelDocument(PART, { title: "Ürün <etiketi>" }).html).toContain(
+      "<title>Ürün &lt;etiketi&gt;</title>"
+    );
+    expect(
+      shelfLabelDocument([SHELF], { title: "Göz etiketi" }).html
+    ).toContain("<title>Göz etiketi</title>");
+    expect(partLabelDocument(PART, { title: " " }).html).toContain(
+      "<title>Parça etiketi</title>"
+    );
+  });
+
+  test("should refuse a size the template is not made in", () => {
+    expect(() =>
+      partLabelDocument(PART, { size: "a4" as unknown as "40x30" })
+    ).toThrow(
+      new TypeError(
+        'partLabelDocument: unknown label size a4; expected one of "40x30", "50x30", "60x40", "100x50"'
+      )
+    );
+    expect(() =>
+      shelfLabelDocument([SHELF], { size: "50x30" as unknown as "40x30" })
+    ).toThrow(/^shelfLabelDocument: unknown label size 50x30/);
+  });
+});

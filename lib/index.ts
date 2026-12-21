@@ -15,9 +15,12 @@ import type { LabelDimensions, LabelSize } from "./modules/label-sizes";
 import maintenanceCardDocument from "./modules/maintenance-card-document";
 import type { MaintenanceCard } from "./modules/maintenance-card-document";
 import partLabelDocument from "./modules/part-label-document";
-import type { PartLabel } from "./modules/part-label-document";
+import type { PartLabel, PartLabelSize } from "./modules/part-label-document";
 import shelfLabelDocument from "./modules/shelf-label-document";
-import type { ShelfLabel } from "./modules/shelf-label-document";
+import type {
+  ShelfLabel,
+  ShelfLabelSize,
+} from "./modules/shelf-label-document";
 import vehicleIntakeLabelDocument from "./modules/vehicle-intake-label-document";
 import type { VehicleIntakeLabel } from "./modules/vehicle-intake-label-document";
 
@@ -43,6 +46,8 @@ export type {
   LengthUnit,
   MaintenanceCard,
   PartLabel,
+  PartLabelSize,
   ShelfLabel,
+  ShelfLabelSize,
   VehicleIntakeLabel,
 };
