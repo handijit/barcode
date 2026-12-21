@@ -10,9 +10,8 @@ const OUTPUTS = [
 
 // The minified browser bundle is what a <script> user downloads; the budget guards it.
 const BUDGET_FILE = "build/index.umd.js";
-// 2800 B until 1.1; raised for the 1.2 label templates (partLabelDocument, shelfLabelDocument and
-// their print layout), measured at 3677 B, plus a small margin; for the 2.2 label sizes (three more
-// part layouts, two more shelf layouts), measured at 5931 B.
+// Measured at 6960 B plus a small margin: the encoder and its SVG 2.8 kB, the label templates and
+// their sizes 3.1 kB, fitting a long code whole (with Archivo's widths) 1 kB.
 const GZIP_BUDGET_BYTES = 7100;
 
 const missing = OUTPUTS.filter((file) => !existsSync(file));
