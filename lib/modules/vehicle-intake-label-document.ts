@@ -1,6 +1,7 @@
 import {
   barcode,
   checkCount,
+  hasReadableBars,
   kmText,
   labelDocument,
   optional,
@@ -38,6 +39,10 @@ type VehicleIntakeLabelOptions = LabelDocumentOptions & {
 };
 
 const CALLER = "vehicleIntakeLabelDocument";
+/** The box of the bars beside the kilometres: width and height in millimetres. */
+const BARS = [37.5, 7] as const;
+/** Over the label's width, the kilometres under them: for a number too long to scan beside them. */
+const WIDE_BARS = [54, 7] as const;
 
 // The approved design (owner, 18 Dec 2026): 60×40 mm, drawn at 8 px a millimetre.
 const CSS = [
@@ -67,7 +72,8 @@ const vehicleIntakeLabelDocument = (
     typeof label.km === "number" && Number.isFinite(label.km)
       ? kmText(label.km)
       : null;
-  const section = `<section class="hdl-label hdl-intake"><div class="hdl-intake__top"><span class="hdl-intake__no hdl-mono hdl-one">${text(workOrderNo)}</span><span class="hdl-intake__when">${text(when)}</span></div><div class="hdl-intake__frame"><h1 class="hdl-intake__plate hdl-display hdl-one">${text(plate)}</h1></div><div class="hdl-intake__row"><span class="hdl-intake__customer hdl-one">${customer === null ? "&nbsp;" : text(customer)}</span>${type === null ? "" : `<span class="hdl-intake__type hdl-one">${text(type)}</span>`}</div><div class="hdl-intake__foot">${barcode(workOrderNo, 37.5, 7)}${km === null ? "" : `<span class="hdl-intake__km">${text(km)}</span>`}</div></section>`;
+  const isBeside = hasReadableBars(workOrderNo, BARS[0]);
+  const section = `<section class="hdl-label hdl-intake"><div class="hdl-intake__top"><span class="hdl-intake__no hdl-mono hdl-one">${text(workOrderNo)}</span><span class="hdl-intake__when">${text(when)}</span></div><div class="hdl-intake__frame"><h1 class="hdl-intake__plate hdl-display hdl-one">${text(plate)}</h1></div><div class="hdl-intake__row"><span class="hdl-intake__customer hdl-one">${customer === null ? "&nbsp;" : text(customer)}</span>${type === null ? "" : `<span class="hdl-intake__type hdl-one">${text(type)}</span>`}</div><div class="hdl-intake__foot"${isBeside ? "" : ' style="flex-wrap:wrap"'}>${barcode(CALLER, workOrderNo, isBeside ? BARS : WIDE_BARS, !isBeside)}${km === null ? "" : `<span class="hdl-intake__km">${text(km)}</span>`}</div></section>`;
   return labelDocument(
     {
       title: "Araç kabul etiketi",

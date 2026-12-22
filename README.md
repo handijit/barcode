@@ -13,7 +13,7 @@ thermal and A4 labels, and four templates render complete printable vehicle
 intake, part and shelf labels and a vehicle maintenance card.
 
 - **Zero runtime dependencies**, no DOM, no canvas, no side effects on import.
-- **6.96 kB** gzip for the minified browser bundle (`npm run size`).
+- **7.26 kB** gzip for the minified browser bundle (`npm run size`).
 - **Optimal encoding:** dynamic programming over code sets A/B/C with SHIFT,
   so digit runs, control characters and text mix in the fewest symbols.
 - **Print-ready SVG:** `shape-rendering="crispEdges"`, positions computed in
@@ -24,7 +24,7 @@ intake, part and shelf labels and a vehicle maintenance card.
 - **Label templates:** `vehicleIntakeLabelDocument`, `partLabelDocument`,
   `shelfLabelDocument` and `maintenanceCardDocument` return one standalone HTML
   document, one page per label, black only for thermal printers.
-- **131 unit tests, 100 % coverage** (statements, branches, functions, lines).
+- **137 unit tests, 100 % coverage** (statements, branches, functions, lines).
 
 ## Table of contents
 
@@ -219,8 +219,13 @@ the design's box. The layouts are the owner's approved designs (18 Dec 2026, dra
 8 px = 1 mm); each is drawn for one size; the part and the
 shelf label also come in the other label sizes, the same rows scaled to the paper.
 
-On those two a code is never cut (the shelf code, the code under the bars, the stock code, the framed
-shelf): one that does not fit as designed prints smaller, then breaks into lines after a separator
+Every label's bars print at least 0.25 mm a module, two dots of a 203 dpi head: GS1's floor, and the
+width under which rounding to dots can turn one Code 128 character into another. A shelf code (100×50)
+or a vehicle's work order number too long for that beside the text gets its bars over the label's
+width, on whole dots; every label above the floor keeps its layout. A code too long for the width too
+is a `RangeError` that names it: ask for a wider label or a shorter code.
+
+On the part and the shelf label a code is never cut (the shelf code, the stock code, the framed shelf): one that does not fit as designed prints smaller, then breaks into lines after a separator
 (`-`, `/`, `.`, `_`, a space), and inside a word only when it would get smaller than 2 mm. The rest
 of the label keeps its place. Widths are measured with Archivo and IBM Plex Mono, the faces `fontCss`
 embeds.
@@ -380,12 +385,12 @@ Encoding is O(n) in time and memory.
 
 | File                 | Raw      | Gzip     | Brotli   |
 | -------------------- | -------- | -------- | -------- |
-| `build/index.mjs`    | 43.09 kB | 13.04 kB | 11.37 kB |
-| `build/index.cjs`    | 43.38 kB | 13.08 kB | 11.37 kB |
-| `build/index.umd.js` | 19.85 kB | 6.96 kB  | 6.16 kB  |
-| `build/index.d.ts`   | 10.72 kB | 3.31 kB  | 2.84 kB  |
+| `build/index.mjs`    | 45.50 kB | 13.87 kB | 12.07 kB |
+| `build/index.cjs`    | 45.78 kB | 13.91 kB | 12.11 kB |
+| `build/index.umd.js` | 20.45 kB | 7.26 kB  | 6.46 kB  |
+| `build/index.d.ts`   | 10.94 kB | 3.41 kB  | 2.91 kB  |
 
-The minified browser bundle has a 7100 B gzip budget (the label designs are
+The minified browser bundle has a 7400 B gzip budget (the label designs are
 3 kB of it, fitting a long code whole 1 kB); `npm run verify` fails
 above it.
 

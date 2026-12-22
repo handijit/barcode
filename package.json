@@ -1,6 +1,6 @@
 {
   "name": "@handijitcom/barcode",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "description": "Dependency-free Code 128 and GS1-128 barcode encoder with crisp SVG string output for Node and browsers, plus print CSS helpers for thermal and A4 shipping labels.",
   "author": "Ahmet ilhan <ahmetilhan.dev@gmail.com>",
   "license": "MIT",

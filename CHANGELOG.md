@@ -7,6 +7,21 @@ and the package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-22
+
+### Fixed
+
+- **No label prints a barcode a scanner cannot read.** The bars of the 100×50 shelf label had 27.5 mm:
+  "DEPO-12-04" got 0.17 mm a module, 22 characters 0.09 mm. The floor is 0.25 mm, two dots of a
+  203 dpi head and GS1's minimum. Under it the bars of the 100×50 shelf label and of the vehicle
+  intake label take the label's width, on whole dots; labels above it print byte for byte as before.
+
+### Changed
+
+- A code whose bars would be under 0.25 mm in every layout of the label throws `RangeError` (every
+  size and template with bars) instead of printing unreadable. A code the bars cannot carry is
+  a `TypeError`, as before.
+
 ## [2.3.0] - 2026-12-22
 
 ### Fixed

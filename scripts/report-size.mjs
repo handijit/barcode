@@ -10,9 +10,10 @@ const OUTPUTS = [
 
 // The minified browser bundle is what a <script> user downloads; the budget guards it.
 const BUDGET_FILE = "build/index.umd.js";
-// Measured at 6960 B plus a small margin: the encoder and its SVG 2.8 kB, the label templates and
-// their sizes 3.1 kB, fitting a long code whole (with Archivo's widths) 1 kB.
-const GZIP_BUDGET_BYTES = 7100;
+// Measured at 7257 B plus a small margin: the encoder and its SVG 2.8 kB, the label templates and
+// their sizes 3.1 kB, fitting a long code whole (with Archivo's widths) 1 kB,
+// keeping its bars readable 0.3 kB.
+const GZIP_BUDGET_BYTES = 7400;
 
 const missing = OUTPUTS.filter((file) => !existsSync(file));
 if (missing.length > 0) {

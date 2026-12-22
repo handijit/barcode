@@ -26,6 +26,14 @@ const LONG = [
   "W".repeat(40),
 ];
 
+/** The longest codes whose bars a scanner reads on each part label. */
+const STOCK_CODES = {
+  "40x30": ["8690000000012", "R-A-03-2"],
+  "50x30": ["8690000000012", "DEPO-12-04"],
+  "60x40": ["8690000000012", "R-DEPO-12-04"],
+  "100x50": ["FLT-BOSCH-0451103316-YEDEK", "DEPO-MERKEZ-KORIDOR-12"],
+} as const;
+
 /** The printed text of the element with `name` in its class, its lines joined. */
 const printed = (html: string, name: string): string =>
   (html.match(new RegExp(`class="${name}[^>]*>(.*?)</`))?.[1] ?? "").replaceAll(
@@ -87,16 +95,17 @@ describe("fitText", () => {
 describe("a long code on a label is never cut", () => {
   test.each(SHELF_SIZES)("should print the shelf code whole at %s", (size) => {
     for (const shelf of LONG) {
-      const { html } = shelfLabelDocument([{ shelf }], { size });
+      const { html } = shelfLabelDocument([{ shelf, code: "B-12" }], {
+        size,
+      });
       expect(printed(html, "hdl-shelf__code")).toBe(shelf);
       expect(classOf(html, "hdl-shelf__code")).not.toContain("hdl-one");
-      expect(printed(html, "hdl-shelf__text")).toBe(shelf);
     }
   });
 
   test("should keep the shelf code's box, whatever its lines", () => {
     for (const shelf of LONG) {
-      const { html } = shelfLabelDocument([{ shelf }]);
+      const { html } = shelfLabelDocument([{ shelf, code: "B-12" }]);
       const [, height, body] = html.match(
         /<h1 [^>]*line-height:([\d.]+)mm[^>]*>(.*?)<\/h1>/
       ) as RegExpMatchArray;
@@ -106,18 +115,34 @@ describe("a long code on a label is never cut", () => {
     }
   });
 
-  test("should break the code under the bars when it is wider than they are", () => {
-    const { html } = shelfLabelDocument([
-      { shelf: "A-1", code: "DEPO-MERKEZ-KORIDOR-12-04" },
-    ]);
-    expect(classOf(html, "hdl-shelf__code")).toContain("hdl-one");
-    expect(html).toContain("DEPO-MERKEZ-KORIDOR-<br>12-04</span>");
+  test("should print the longest code the bars carry whole under them", () => {
+    // Two digits a symbol is the densest text: its bars are always wider than its characters.
+    for (const [size, digits] of [
+      ["40x30", 16],
+      ["60x40", 28],
+      ["100x50", 54],
+    ] as const) {
+      const code = "8".repeat(digits);
+      const { html } = shelfLabelDocument([{ shelf: "A-1", code }], { size });
+      const font = Number(
+        [
+          ...html.matchAll(/hdl-shelf__text\{[^}]*font-size:([\d.]+)mm/g),
+        ][0]?.[1]
+      );
+      const bars = Number(html.match(/<svg [^>]*?width="([\d.]+)mm"/)?.[1]);
+      expect(digits * 0.6 * font).toBeLessThanOrEqual(bars);
+      expect(() =>
+        shelfLabelDocument([{ shelf: "A-1", code: `${code}88888888` }], {
+          size,
+        })
+      ).toThrow(RangeError);
+    }
   });
 
   test.each(PART_SIZES)(
     "should print the stock code and the shelf whole at %s",
     (size) => {
-      for (const stockCode of [...LONG, "8690000000012"])
+      for (const stockCode of STOCK_CODES[size])
         for (const shelf of [...LONG, null]) {
           const { html } = partLabelDocument(
             { name: "Buji", stockCode, shelf },

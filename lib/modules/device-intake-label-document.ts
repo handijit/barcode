@@ -37,6 +37,8 @@ type DeviceIntakeLabelOptions = LabelDocumentOptions & {
 };
 
 const CALLER = "deviceIntakeLabelDocument";
+/** The box of the bars: width and height in millimetres. */
+const BARS = [52, 7] as const;
 
 // The vehicle intake label's layout for a device: its name takes the plate's frame, its identity
 // the row under it, and the Code 128 stands alone at the foot.
@@ -65,7 +67,7 @@ const deviceIntakeLabelDocument = (
   const identity = optional(label.identity);
   const customer = optional(label.customer);
   const type = optional(label.workType);
-  const section = `<section class="hdl-label hdl-intake"><div class="hdl-intake__top"><span class="hdl-intake__no hdl-mono hdl-one">${text(workOrderNo)}</span><span class="hdl-intake__when">${text(when)}</span></div><div class="hdl-intake__frame"><h1 class="hdl-intake__device hdl-display hdl-one">${text(device)}</h1></div>${identity === null ? "" : `<span class="hdl-intake__identity hdl-mono hdl-one">${text(identity)}</span>`}<div class="hdl-intake__row"><span class="hdl-intake__customer hdl-one">${customer === null ? "&nbsp;" : text(customer)}</span>${type === null ? "" : `<span class="hdl-intake__type hdl-one">${text(type)}</span>`}</div><div class="hdl-intake__foot--alone">${barcode(workOrderNo, 52, 7)}</div></section>`;
+  const section = `<section class="hdl-label hdl-intake"><div class="hdl-intake__top"><span class="hdl-intake__no hdl-mono hdl-one">${text(workOrderNo)}</span><span class="hdl-intake__when">${text(when)}</span></div><div class="hdl-intake__frame"><h1 class="hdl-intake__device hdl-display hdl-one">${text(device)}</h1></div>${identity === null ? "" : `<span class="hdl-intake__identity hdl-mono hdl-one">${text(identity)}</span>`}<div class="hdl-intake__row"><span class="hdl-intake__customer hdl-one">${customer === null ? "&nbsp;" : text(customer)}</span>${type === null ? "" : `<span class="hdl-intake__type hdl-one">${text(type)}</span>`}</div><div class="hdl-intake__foot--alone">${barcode(CALLER, workOrderNo, BARS)}</div></section>`;
   return labelDocument(
     {
       title: "Cihaz kabul etiketi",

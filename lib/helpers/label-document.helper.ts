@@ -41,6 +41,15 @@ const MAX_COPIES = 500;
 // The thinnest line a thermal head prints reliably (the owner's label rules, 18 Dec 2026).
 const MIN_LINE_MM = 0.3;
 const MAX_MODULE_WIDTH_MM = 0.5;
+/** A dot of a 203 dpi thermal head (8 dots a millimetre). */
+const DOT_MM = 0.125;
+/**
+ * The thinnest module that prints readable: two dots. GS1 sets the same floor for GS1-128 ("the
+ * X-dimension should never be less than 0.250 millimetres", GS1 UK). A head rounds every edge to a
+ * dot, so a measured pair of elements is up to a dot off; Code 128 tells them apart by half a
+ * module, and a dot is half a module at two dots.
+ */
+const MIN_MODULE_WIDTH_MM = 2 * DOT_MM;
 const QUIET_ZONE_MODULES = 10;
 const MODULE_PRECISION = 1000;
 
@@ -60,18 +69,42 @@ const line = (designPx: number): string =>
 /** Text, escaped for the HTML of a label. */
 const text = (value: string): string => escapeXml(value);
 
-/** A Code 128 barcode of `code` that fits `widthMm` × `heightMm` exactly or narrower, no text. */
-const barcode = (code: string, widthMm: number, heightMm: number): string => {
+/** The module width a Code 128 of `code` gets in `widthMm`, quiet zones included. */
+const moduleWidthIn = (code: string, widthMm: number): number => {
   const modules =
     encodeCode128(code).reduce((total, width) => total + width, 0) +
     2 * QUIET_ZONE_MODULES;
-  const moduleWidth = Math.min(
+  return Math.min(
     MAX_MODULE_WIDTH_MM,
     Math.floor((widthMm / modules) * MODULE_PRECISION) / MODULE_PRECISION
   );
+};
+
+/** Whether a scanner can read the bars of `code` in `widthMm`. */
+const hasReadableBars = (code: string, widthMm: number): boolean =>
+  moduleWidthIn(code, widthMm) >= MIN_MODULE_WIDTH_MM;
+
+/**
+ * A Code 128 barcode of `code` that fits `widthMm` × `heightMm` exactly or narrower, no text.
+ * Throws RangeError, naming `caller`, for a code whose bars would be too thin to scan: a label is
+ * never printed with a barcode that cannot be read. `isOnDots` rounds the modules down to whole
+ * dots of the printer.
+ */
+const barcode = (
+  caller: string,
+  code: string,
+  [widthMm, heightMm]: readonly [number, number],
+  isOnDots = false
+): string => {
+  const widest = moduleWidthIn(code, widthMm);
+  if (widest < MIN_MODULE_WIDTH_MM) {
+    throw new RangeError(
+      `${caller}: the barcode of "${code}" does not fit this label; its bars would be ${widest} mm, under the ${MIN_MODULE_WIDTH_MM} mm a scanner reads. Use a wider label or a shorter code`
+    );
+  }
   return code128Svg(code, {
     unit: "mm",
-    moduleWidth,
+    moduleWidth: isOnDots ? Math.floor(widest / DOT_MM) * DOT_MM : widest,
     height: heightMm,
     quietZone: QUIET_ZONE_MODULES,
     showText: false,
@@ -159,6 +192,7 @@ const labelDocument = (
 export {
   barcode,
   checkCount,
+  hasReadableBars,
   kmText,
   labelDocument,
   layoutOf,
